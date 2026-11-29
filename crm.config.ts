@@ -21,8 +21,33 @@ export default defineCrmConfig({
   },
   locale: "hu",
   currency: "HUF",
-  storageKey: "synel-crm",
+  storageKey: "synelweb-crm",
+  // Élesben a VITE_API_URL (a Django-backend) be van állítva: ilyenkor a CRM
+  // bejelentkezést kér, a szerverre ment, és nincs mintaadat. Enélkül (helyi
+  // kipróbálás) a böngészőben tárol, mintaadatokkal.
   seedDemoData: true,
+
+  // A weboldal tartalma a Django-backend sémája szerint (modules/synelweb,
+  // regisztrálva a crm.addons.ts-ben).
+  addons: ["packages", "portfolio", "articles", "certificates", "reviews", "news"],
+
+  // A weboldal ajánlatkéréseiből automatikusan üzlet lesz (az „Érdeklődő”
+  // fázisban); ezek a mezők a kérés adatait mutatják.
+  customFields: {
+    deal: [
+      {
+        key: "projectType",
+        label: "Projekt típusa",
+        type: "select",
+        options: ["Weboldal", "Webshop", "CRM", "Arculat", "Karbantartás", "SEO", "Google Ads"],
+        showInList: true,
+      },
+      { key: "service", label: "Kért szolgáltatás", type: "text", showInList: true },
+      { key: "budget", label: "Keretösszeg", type: "text" },
+      { key: "timeline", label: "Határidő", type: "text" },
+      { key: "quoteRequest", label: "Ajánlatkérés azonosító", type: "number" },
+    ],
+  },
 
   // Képek Cloudinary-mappája (a hozzáférés a .env-ben: VITE_CLOUDINARY_*)
   media: { folder: "synelweb" },
