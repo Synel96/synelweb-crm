@@ -21,7 +21,7 @@ export default defineCrmConfig({
   },
   locale: "hu",
   currency: "HUF",
-  storageKey: "synel-crm",
+  storageKey: "synelweb-crm",
   seedDemoData: true,
 
   // Képek Cloudinary-mappája (a hozzáférés a .env-ben: VITE_CLOUDINARY_*)
