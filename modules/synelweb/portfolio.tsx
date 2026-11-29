@@ -1,0 +1,123 @@
+/*
+ * Projektek – a weboldal referenciái (Django: core.Project + ProjectImage).
+ * Az első kép a borító (preview_image), a többi a galéria.
+ */
+import { FolderKanbanIcon } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { defineContentAddon } from "@/src/crm/content/define";
+import type { ContentTypeDef } from "@/src/crm/content/types";
+import type { FormField } from "@/src/crm/fields";
+import { SITE_LANGUAGES, field, textOf } from "./shared";
+
+export const STACK_OPTIONS = [
+  { value: "react", label: "React" },
+  { value: "tailwind", label: "TailwindCSS" },
+  { value: "typescript", label: "TypeScript" },
+  { value: "python", label: "Python" },
+  { value: "django", label: "Django" },
+  { value: "postgresql", label: "PostgreSQL" },
+];
+
+const SCORES = [
+  ["Performance", "Teljesítmény"],
+  ["Accessibility", "Akadálymentesség"],
+  ["BestPractices", "Bevált gyakorlatok"],
+  ["Seo", "SEO"],
+] as const;
+
+const lighthouseFields = (prefix: "lhMobile" | "lhDesktop", device: string): FormField[] =>
+  SCORES.map(([suffix, label]) =>
+    field({
+      name: `${prefix}${suffix}`,
+      label: `Lighthouse ${device}: ${label}`,
+      type: "number",
+      required: true,
+    })
+  );
+
+const lighthouseDefaults = () =>
+  Object.fromEntries(
+    (["lhMobile", "lhDesktop"] as const).flatMap((prefix) =>
+      SCORES.map(([suffix]) => [`${prefix}${suffix}`, 100])
+    )
+  );
+
+export const portfolioDef: ContentTypeDef = {
+  addonId: "portfolio",
+  entity: "portfolioProject",
+  icon: FolderKanbanIcon,
+  labels: () => ({ plural: "Projektek", singular: "projekt", title: "Név" }),
+  hasPage: true,
+  maxImages: 13,
+  defaults: () => ({
+    stack: STACK_OPTIONS.map((o) => o.value),
+    ownProject: false,
+    ...lighthouseDefaults(),
+  }),
+  fields: () => [
+    field({
+      name: "projectType",
+      label: "Projekt típusa",
+      type: "text",
+      required: true,
+      hint: "Pl. Landing Page, Webshop, Social Media",
+    }),
+    field({ name: "liveUrl", label: "Élő link", type: "url" }),
+    field({
+      name: "description",
+      label: "Leírás",
+      type: "textarea",
+      wide: true,
+      languages: SITE_LANGUAGES,
+    }),
+    field({
+      name: "stack",
+      label: "Technológiák",
+      type: "tags",
+      required: true,
+      wide: true,
+      optionsOnly: true,
+      options: STACK_OPTIONS,
+    }),
+    ...lighthouseFields("lhMobile", "mobil"),
+    ...lighthouseFields("lhDesktop", "asztali"),
+    field({
+      name: "ownProject",
+      label: "Saját projekt",
+      type: "boolean",
+      help: "Bejelölve a kártyán „Saját fejlesztés” címke jelenik meg (nem ügyfélmunka).",
+    }),
+    field({
+      name: "previewVideo",
+      label: "Bemutató videó (Cloudinary)",
+      type: "text",
+      wide: true,
+      help: "A Cloudinary-re feltöltött videó azonosítója (public ID) vagy címe. Üresen hagyva nincs videó.",
+    }),
+  ],
+  validate: (values) => {
+    const errors: Record<string, string> = {};
+    for (const prefix of ["lhMobile", "lhDesktop"]) {
+      for (const [suffix] of SCORES) {
+        const name = `${prefix}${suffix}`;
+        const raw = String(values[name] ?? "").trim();
+        const n = Number(raw);
+        if (raw && (!Number.isInteger(n) || n < 0 || n > 100))
+          errors[name] = "0–100 közötti egész szám";
+      }
+    }
+    return errors;
+  },
+  columns: () => [
+    { key: "type", header: "Típus", hideOnMobile: true, cell: (i) => String(i.projectType ?? "") },
+    {
+      key: "own",
+      header: "",
+      hideOnMobile: true,
+      cell: (i) => (i.ownProject ? <Badge variant="accent">saját</Badge> : null),
+    },
+  ],
+  preview: (i) => textOf(i.description).slice(0, 140),
+};
+
+export default defineContentAddon(portfolioDef);
