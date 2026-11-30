@@ -29,7 +29,16 @@ export default defineCrmConfig({
 
   // A weboldal tartalma a Django-backend sémája szerint (modules/synelweb,
   // regisztrálva a crm.addons.ts-ben).
-  addons: ["subscriptions", "packages", "portfolio", "articles", "certificates", "reviews", "news"],
+  addons: [
+    "subscriptions",
+    "expenses",
+    "packages",
+    "portfolio",
+    "articles",
+    "certificates",
+    "reviews",
+    "news",
+  ],
   // Szerződések: a szolgáltatás a weboldal Szolgáltatásai közül választható.
   addonSettings: {
     subscriptions: {
