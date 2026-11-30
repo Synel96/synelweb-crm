@@ -29,6 +29,7 @@ describe("Synelweb tartalomtípusok", () => {
     expect(activeAddons().map((a) => a.id)).toEqual([
       "subscriptions",
       "expenses",
+      "documents",
       "packages",
       "portfolio",
       "articles",
