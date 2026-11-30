@@ -11,6 +11,7 @@
  * Kész példák: presets/ (pl. `export { default } from "./presets/hospitality";`)
  */
 import { defineCrmConfig } from "./src/crm/config";
+import { documentTemplates, letterhead } from "./documents";
 
 export default defineCrmConfig({
   industry: "agency",
@@ -32,6 +33,7 @@ export default defineCrmConfig({
   addons: [
     "subscriptions",
     "expenses",
+    "documents",
     "packages",
     "portfolio",
     "articles",
@@ -49,11 +51,33 @@ export default defineCrmConfig({
         { name: "Hirdetéskezelés", billing: "monthly" },
       ],
     },
+    // Árajánlatok és szerződések: SynelWeb fejléc + alapsablonok (documents/).
+    // Itt csak az impresszumban is nyilvános adatok vannak; a bankszámlaszám
+    // (és bármi más nem nyilvános) a CRM-ben: Dokumentumok → Sablonok → Saját adatok.
+    documents: {
+      letterhead,
+      provider: {
+        name: "Németh Szilveszter egyéni vállalkozó (SynelWeb)",
+        shortName: "Németh Szilveszter e.v. (SynelWeb)",
+        address: "9400 Sopron, Hajnal tér 14.",
+        taxNumber: "92506769-1-28",
+        registrationNumber: "63006362",
+        email: "info@synelweb.hu",
+        phone: "+36 30 364 5516",
+        website: "synelweb.hu",
+      },
+      templates: documentTemplates,
+    },
   },
 
   // A weboldal ajánlatkéréseiből automatikusan üzlet lesz (az „Érdeklődő”
   // fázisban); ezek a mezők a kérés adatait mutatják.
   customFields: {
+    // A szerződés ügyféladataihoz ({{client.taxNumber}}, {{client.registrationNumber}}).
+    company: [
+      { key: "taxNumber", label: "Adószám", type: "text" },
+      { key: "registrationNumber", label: "Cégjegyzékszám", type: "text" },
+    ],
     deal: [
       {
         key: "projectType",
