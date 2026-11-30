@@ -29,7 +29,18 @@ export default defineCrmConfig({
 
   // A weboldal tartalma a Django-backend sémája szerint (modules/synelweb,
   // regisztrálva a crm.addons.ts-ben).
-  addons: ["packages", "portfolio", "articles", "certificates", "reviews", "news"],
+  addons: ["subscriptions", "packages", "portfolio", "articles", "certificates", "reviews", "news"],
+  // Szerződések: a szolgáltatás a weboldal Szolgáltatásai közül választható.
+  addonSettings: {
+    subscriptions: {
+      serviceAddon: "packages",
+      // Gyors választás új tételnél (név, díj, számlázás – minden átírható).
+      presets: [
+        { name: "Weblap karbantartás", fee: 25000, billing: "monthly" },
+        { name: "Hirdetéskezelés", billing: "monthly" },
+      ],
+    },
+  },
 
   // A weboldal ajánlatkéréseiből automatikusan üzlet lesz (az „Érdeklődő”
   // fázisban); ezek a mezők a kérés adatait mutatják.

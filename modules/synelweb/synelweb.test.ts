@@ -27,6 +27,7 @@ const keysOf = (def: typeof packagesDef, source: Record<string, unknown> = {}) =
 describe("Synelweb tartalomtípusok", () => {
   it("be vannak kapcsolva, a közös tartalmi bővítmények nem", () => {
     expect(activeAddons().map((a) => a.id)).toEqual([
+      "subscriptions",
       "packages",
       "portfolio",
       "articles",
