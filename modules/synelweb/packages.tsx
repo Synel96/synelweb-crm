@@ -50,6 +50,8 @@ export const packagesDef: ContentTypeDef = {
       type: "textarea",
       wide: true,
       languages: SITE_LANGUAGES,
+      hint: "A „- ” kezdetű sorok pipás felsorolásként jelennek meg a kártyán.",
+      help: "Pontokba szedve a kártya rövidebb és jobban átfutható. Ajánlott: egy rövid mondat (kinek szól), utána 3–5 sor „- ” jellel (mit kap az ügyfél). Ami a felsorolás után jön, az a kártya „Több” gombja mögé kerül. Felsorolás nélkül a leírás egy bekezdés marad, mint eddig.",
     }),
     field({ name: "price", label: "Normál ár (Ft)", type: "money", nullable: true }),
     field({
