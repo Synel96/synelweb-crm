@@ -37,6 +37,8 @@ export const articlesDef: ContentTypeDef = {
   hasPage: true,
   // Az első kép a borítókép, a többi a szövegbe szúrható.
   maxImages: 10,
+  // Teljes oldalas szerkesztő: széles szöveg, a képek mellette.
+  editor: "page",
   defaults: () => ({ category: "professional" }),
   fields: (_core, item) => [
     field({
