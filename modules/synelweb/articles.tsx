@@ -8,6 +8,7 @@ import type { ContentTypeDef } from "@/src/crm/content/types";
 import { langKey, type FormValues } from "@/src/crm/fields";
 import { formatDate } from "@/src/crm/i18n";
 import { altOf } from "@/src/crm/media";
+import { splitCoverImages } from "@/src/crm/content/logic";
 import {
   SITE_LANGUAGES,
   TRANSLATIONS,
@@ -24,7 +25,7 @@ export const ARTICLE_CATEGORIES = [
 ];
 
 const MARKDOWN_HELP =
-  "Markdown. A „## Alcím” sorok mentén az oldal külön kártyákra bontja a szöveget; az első alcím előtti rész a bevezető. Kép a szövegben: töltsd fel lent a Képek közé (az első a borítókép), majd a szerkesztő Kép gombjával szúrd be oda, ahová szeretnéd – saját sorba, üres sorral elválasztva. A kép leírása (alt) a weboldalon képaláírásként jelenik meg.";
+  "Markdown. A „## Alcím” sorok mentén az oldal külön kártyákra bontja a szöveget; az első alcím előtti rész a bevezető. Kép a szövegben: töltsd fel a „Képek a szövegbe” részhez (a borítókép külön van), majd a szerkesztő Kép gombjával szúrd be oda, ahová szeretnéd – saját sorba, üres sorral elválasztva. A kép leírása (alt) a weboldalon képaláírásként jelenik meg.";
 
 const filled = (values: FormValues, name: string, lang: string) =>
   String(values[langKey(name, lang)] ?? "").trim() !== "";
@@ -35,7 +36,8 @@ export const articlesDef: ContentTypeDef = {
   icon: NewspaperIcon,
   labels: () => ({ plural: "Blog", singular: "blogposzt", title: "Cím (HU)" }),
   hasPage: true,
-  // Az első kép a borítókép, a többi a szövegbe szúrható.
+  // Külön borítókép, és legfeljebb 10 kép a szövegbe.
+  coverImage: true,
   maxImages: 10,
   // Teljes oldalas szerkesztő: széles szöveg, a képek mellette.
   editor: "page",
@@ -79,7 +81,11 @@ export const articlesDef: ContentTypeDef = {
       languages: SITE_LANGUAGES,
       help: MARKDOWN_HELP,
       // A bejegyzéshez feltöltött képek beszúrhatók (a leírásuk a képaláírás).
-      images: (item?.images ?? []).map((img) => ({ id: img.id, url: img.url, alt: altOf(img) })),
+      images: splitCoverImages(item?.images ?? []).inline.map((img) => ({
+        id: img.id,
+        url: img.url,
+        alt: altOf(img),
+      })),
     }),
   ],
   validate: (values) => {
