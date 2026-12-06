@@ -168,7 +168,8 @@ const hu = {
   "dashboard.recentActivity": "Legutóbbi tevékenységek",
 
   "deals.board": "Tábla",
-  "deals.dragHint": "Húzd a kártyákat a fázisok között.",
+  "deals.dragHint": "Húzd a kártyákat a fázisok között (telefonon a ⋮⋮ fogantyúnál fogva).",
+  "deals.dragHandle": "Áthúzás",
 
   "tasks.overdue": "Lejárt",
   "tasks.today": "Ma",
@@ -460,7 +461,8 @@ const en: Record<MessageKey, string> = {
   "dashboard.upcomingTasks": "Upcoming tasks",
   "dashboard.recentActivity": "Recent activity",
   "deals.board": "Board",
-  "deals.dragHint": "Drag cards between stages.",
+  "deals.dragHint": "Drag cards between stages (on a phone, by the ⋮⋮ handle).",
+  "deals.dragHandle": "Drag",
   "tasks.overdue": "Overdue",
   "tasks.today": "Today",
   "tasks.upcoming": "Later",
