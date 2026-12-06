@@ -437,6 +437,29 @@ ugyfel.hu (weboldal)         ──csak olvas, publikus──▶  API
   „Minden adat törlése” és mintaadat-visszaállítás (csak export).
 - **CSP:** az API címét vedd fel a `vercel.json` `connect-src` részébe.
 
+### Push értesítések (opcionális)
+
+A Beállítások → **Értesítések** kártyán bármelyik felhasználó bekapcsolhatja
+magának, készülékenként (`components/crm/NotificationsCard.tsx`,
+`src/pwa/push.ts`). A service worker megmutatja az értesítést, rákoppintva a
+benne kapott `url` nyílik meg a CRM-ben. iPhone-on csak a főképernyőre tett
+alkalmazásban működik (iOS 16.4+). A kártya csak backendes módban látszik.
+
+| Végpont                    | Mit csinál                                                                   |
+| -------------------------- | ---------------------------------------------------------------------------- |
+| `GET /crm-api/push/`       | `{ publicKey }`: a szerver VAPID nyilvános kulcsa (base64url)                |
+| `POST /crm-api/push/`      | `{ subscription: { endpoint, keys: { p256dh, auth } } }`: e készülék mentése |
+| `DELETE /crm-api/push/`    | `{ endpoint }`: e készülék törlése (kikapcsoláskor és kijelentkezéskor)      |
+| `POST /crm-api/push/test/` | próbaértesítés a bejelentkezett felhasználó készülékeire → `{ sent }`        |
+
+A backend Web Push-sal küld (pl. Pythonban `pywebpush`), titkosítva, a VAPID
+kulccsal aláírva. Az üzenet JSON: `{ title, body, url, tag }`, például új
+ajánlatkérésnél `{ "title": "Új ajánlatkérés", "body": "Kiss Anna · Weboldal",
+"url": "/deals?id=<azonosító>" }`. A push szolgáltató 404-es vagy 410-es
+válaszánál a feliratkozást törölni kell. Kész megvalósítás Djangóban: a
+Synelweb backend `crm/push.py` fájlja (a kulcspárt első használatkor maga
+generálja és tárolja).
+
 ## Képfeltöltés (Cloudinary)
 
 **Backendes módban (`VITE_API_URL`) aláírt feltöltés megy:** a CRM a
@@ -491,6 +514,19 @@ történik (`f_auto,q_auto`, a kártyákon kicsinyítve; `src/crm/media.ts` →
   így ezek később backendből takaríthatók.
 
 ## Frissítések behúzása
+
+**Automatikusan:** minden ügyfélrepóban fut a `.github/workflows/core-sync.yml`
+(a klónozással együtt érkezik; a `synel-crm`-ben magában nem fut). Óránként
+megnézi, van-e új frissítés a `synel-crm` main ágán. Ha van, behúzza
+(`scripts/core-sync.sh`), lefuttatja az `npm run check`-et, és ha minden zöld,
+a main ágra pusholja, a Vercel pedig élesíti. Ütközésnél vagy sikertelen
+ellenőrzésnél nem élesít semmit, hanem issue-t nyit („A mag (synel-CRM)
+frissítését kézzel kell behúzni”); ilyenkor az alábbi kézi lépések kellenek.
+Kézzel is indítható: Actions → „Mag frissítése” → Run workflow. Ha egy
+ügyfélnél nem kell automatikus frissítés: Actions → „Mag frissítése” →
+Disable workflow.
+
+**Kézzel:**
 
 **Ügyfélrepóba, a `synel-crm`-ből** (a javítások és az új funkciók):
 
