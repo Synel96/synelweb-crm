@@ -13,22 +13,27 @@ import {
   PushDrawerTrigger,
 } from "@/components/ui/push-drawer";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { LogoutButton } from "./AuthGate";
+import { Avatar } from "./Avatar";
+import { LogoutButton, useAuth, UserBadge } from "./AuthGate";
 import { InstallButton } from "./InstallButton";
 import { cn } from "@/lib/utils";
 import { activeAddons } from "@/src/crm/addon-registry";
 import { t } from "@/src/crm/i18n";
 import { buildNav } from "@/src/crm/nav";
-import { useCrm } from "@/src/crm/store";
+import { can, PageAreaContext, pathArea, usePermissions } from "@/src/crm/permissions";
+import { getApiClient } from "@/src/crm/remote";
+import { useAutoRefresh, useCrm } from "@/src/crm/store";
+import { othersOnline, useTeam, useTeamPresence } from "@/src/crm/team";
 
 function NavLinks({ onNavigate }: { onNavigate?: boolean }) {
   const { urlPathname } = usePageContext();
   const isActive = (href: string) =>
     href === "/" ? urlPathname === "/" : urlPathname.startsWith(href);
+  const permissions = usePermissions();
 
   return (
     <nav className="flex flex-col gap-5" aria-label={t("nav.menu")}>
-      {buildNav(crmConfig, activeAddons()).map((section) => (
+      {buildNav(crmConfig, activeAddons(), permissions, !!getApiClient()).map((section) => (
         <div key={section.id} className="flex flex-col gap-0.5">
           {section.title && (
             <p
@@ -99,6 +104,36 @@ function Brand() {
   );
 }
 
+/** Kik vannak most bent rajtam kívül (backendes módban). */
+function TeamOnline() {
+  const team = useTeam();
+  if (!getApiClient() || team.length < 2) return null;
+  const online = othersOnline(team);
+  const shown = online.slice(0, 6);
+  return (
+    <div className="flex flex-col gap-1.5 px-1.5">
+      <p className="text-muted-foreground/80 text-[11px] font-semibold tracking-[0.08em] uppercase">
+        {t("team.onlineNow")}
+      </p>
+      {online.length === 0 ? (
+        <p className="text-muted-foreground text-xs">{t("team.onlyYou")}</p>
+      ) : (
+        <ul className="flex flex-wrap items-center gap-1.5">
+          {shown.map((m) => (
+            <li key={m.id} title={m.name}>
+              <Avatar name={m.name} src={m.avatar} online />
+              <span className="sr-only">{m.name}</span>
+            </li>
+          ))}
+          {online.length > shown.length && (
+            <li className="text-muted-foreground text-xs">+{online.length - shown.length}</li>
+          )}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const { urlPathname } = usePageContext();
@@ -107,7 +142,16 @@ export function AppShell({ children }: { children: ReactNode }) {
     setMenuPathname(urlPathname);
     setMenuOpen(false);
   }
-  const { error, store } = useCrm();
+  const { error, notice, store } = useCrm();
+  const permissions = usePermissions();
+  const pageArea = pathArea(urlPathname, activeAddons());
+  const allowed =
+    urlPathname === "/log" || urlPathname.startsWith("/log/")
+      ? !!permissions.log
+      : !pageArea || can(permissions, pageArea, "read");
+  const auth = useAuth();
+  useTeamPresence(auth?.status === "authenticated");
+  useAutoRefresh(auth?.status === "authenticated");
 
   // A kiemelőszín a dokumentum gyökerén él, hogy a portálon renderelt
   // elemek (Sheet, Dialog, mobilmenü) is lássák.
@@ -125,12 +169,16 @@ export function AppShell({ children }: { children: ReactNode }) {
       <aside className="bg-sidebar sticky top-0 hidden h-screen w-64 shrink-0 flex-col gap-7 overflow-y-auto border-r px-3 py-5 md:flex">
         <Brand />
         <NavLinks />
-        <div className="mt-auto flex items-center justify-between border-t px-1 pt-4">
-          <span className="text-muted-foreground text-xs">{crmConfig.brand.name}</span>
-          <div className="flex items-center gap-1">
-            <InstallButton compact />
-            <LogoutButton />
-            <ThemeToggle />
+        <div className="mt-auto flex flex-col gap-3 border-t px-1 pt-4">
+          <TeamOnline />
+          <UserBadge />
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-muted-foreground truncate text-xs">{crmConfig.brand.name}</span>
+            <div className="flex items-center gap-1">
+              <InstallButton compact />
+              <LogoutButton />
+              <ThemeToggle />
+            </div>
           </div>
         </div>
       </aside>
@@ -158,6 +206,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <div className="mt-12 px-3">
                   <NavLinks onNavigate />
                   <div className="mt-6 border-t pt-4">
+                    <TeamOnline />
+                  </div>
+                  <div className="mt-4 flex items-center justify-between gap-2 border-t pt-4">
+                    <UserBadge />
                     <LogoutButton />
                   </div>
                 </div>
@@ -167,6 +219,21 @@ export function AppShell({ children }: { children: ReactNode }) {
         </header>
 
         <PushDrawerBody open={menuOpen} className="flex flex-1 flex-col">
+          {notice && (
+            <div
+              role="status"
+              className="flex items-start justify-between gap-3 bg-amber-500/15 px-4 py-2 text-sm text-amber-800 dark:text-amber-200"
+            >
+              <span>{notice}</span>
+              <button
+                type="button"
+                onClick={() => store.dismissNotice()}
+                className="shrink-0 underline-offset-2 hover:underline"
+              >
+                {t("common.dismiss")}
+              </button>
+            </div>
+          )}
           {error && (
             <div role="alert" className="bg-destructive/10 text-destructive px-4 py-2 text-sm">
               {store.remote ? `${t("common.saveErrorRemote")} ${error}` : t("common.saveError")}
@@ -176,7 +243,15 @@ export function AppShell({ children }: { children: ReactNode }) {
             id="page-content"
             className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 md:px-10 md:py-9"
           >
-            {children}
+            <PageAreaContext.Provider value={pageArea ?? "business"}>
+              {allowed ? (
+                children
+              ) : (
+                <p role="alert" className="text-muted-foreground">
+                  {t("users.noAccess")}
+                </p>
+              )}
+            </PageAreaContext.Provider>
           </main>
         </PushDrawerBody>
       </div>
