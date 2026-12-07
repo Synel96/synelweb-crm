@@ -3,6 +3,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { NativeSelect, Textarea } from "@/components/ui/input";
 import { formatDateTime, t } from "@/src/crm/i18n";
+import { useCan } from "@/src/crm/permissions";
+import { getApiClient } from "@/src/crm/remote";
 import { useCrm } from "@/src/crm/store";
 import type { ActivityKind, RelatedRef } from "@/src/crm/types";
 
@@ -10,6 +12,7 @@ const ICONS = { note: MessageSquareIcon, call: PhoneIcon, email: MailIcon, meeti
 const KINDS: ActivityKind[] = ["note", "call", "email", "meeting"];
 
 export function ActivityLog({ related }: { related: RelatedRef }) {
+  const canDelete = useCan("delete", "business");
   const { data, store } = useCrm();
   const [kind, setKind] = useState<ActivityKind>("note");
   const [body, setBody] = useState("");
@@ -25,11 +28,15 @@ export function ActivityLog({ related }: { related: RelatedRef }) {
         onSubmit={(e) => {
           e.preventDefault();
           if (!body.trim()) return;
+          const auth = getApiClient()?.getAuth();
+          const author =
+            auth?.status === "authenticated" ? auth.user.name || auth.user.username : "";
           store.create("activities", {
             kind,
             body: body.trim(),
             at: new Date().toISOString(),
             related,
+            ...(author ? { author } : {}),
           });
           setBody("");
         }}
@@ -72,17 +79,20 @@ export function ActivityLog({ related }: { related: RelatedRef }) {
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-muted-foreground text-xs">
-                    {t(`activity.${a.kind}`)} · {formatDateTime(a.at)}
+                    {t(`activity.${a.kind}`)}
+                    {a.author ? ` · ${a.author}` : ""} · {formatDateTime(a.at)}
                   </p>
                   <p className="text-sm break-words whitespace-pre-wrap">{a.body}</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => store.remove("activities", a.id)}
-                  className="text-muted-foreground hover:text-destructive self-start text-xs"
-                >
-                  {t("common.delete")}
-                </button>
+                {canDelete && (
+                  <button
+                    type="button"
+                    onClick={() => store.remove("activities", a.id)}
+                    className="text-muted-foreground hover:text-destructive self-start text-xs"
+                  >
+                    {t("common.delete")}
+                  </button>
+                )}
               </li>
             );
           })}

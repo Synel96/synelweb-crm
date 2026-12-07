@@ -8,8 +8,24 @@
  *   GET  {api}/crm-api/auth/me/      → { authenticated, user?, csrfToken }
  *   POST {api}/crm-api/auth/login/   { username, password } → ugyanaz, mint a /me/
  *   POST {api}/crm-api/auth/logout/
- *   GET  {api}/crm-api/data/         → { collections: { [gyűjtemény]: rekord[] } }
+ *   GET  {api}/crm-api/data/         → { collections: { [gyűjtemény]: rekord[] }, versions? }
  *   POST {api}/crm-api/sync/         { changes: Change[] } → { results: Result[] }
+ *
+ * Ütközésfigyelés (opcionális): ha a backend a betöltéskor rekordonként
+ * verziót ad (versions: { [gyűjtemény]: { [id]: verzió } }), a CRM minden
+ * módosításhoz elküldi, melyik verziót szerkesztette ("base"; új rekordnál
+ * null). Ha a szerveren közben megváltozott, a backend nem menti, hanem
+ * { ok: false, conflict: { record, version, by, at } } választ ad; a CRM
+ * ekkor a szerver változatát tölti be, és szól, ki módosította. A CRM
+ * percenként (és amikor visszatérsz a lapra) frissíti az adatokat.
+ *
+ * Opcionális (felhasználók és szerepkörök, lásd README):
+ *   PATCH {api}/crm-api/auth/me/  { name?, avatar? }   GET {api}/crm-api/users/
+ *   POST {api}/crm-api/users/invite/   DELETE {api}/crm-api/users/invites/<id>/
+ *   PATCH {api}/crm-api/users/<id>/    GET/POST {api}/crm-api/invite/<token>/
+ *
+ * Opcionális (ki van bent, napló, lásd README):
+ *   GET {api}/crm-api/team/   GET {api}/crm-api/log/
  *
  * Opcionális (push értesítések, lásd README):
  *   GET/POST/DELETE {api}/crm-api/push/   POST {api}/crm-api/push/test/
@@ -23,6 +39,7 @@
  * A mentés különbség alapú: csak a módosult, új vagy törölt rekordok mennek
  * át. Ami nem sikerült, az a következő mentéskor újra megy.
  */
+import type { Permissions } from "./permissions";
 import { env } from "@/src/env";
 import { emptyData, type CrmData } from "./types";
 import type { StorageAdapter } from "./storage";
@@ -31,10 +48,53 @@ export type RemoteRecord = { id: string; [key: string]: unknown };
 export type Collections = Record<string, RemoteRecord[]>;
 
 export type Change =
-  | { op: "upsert"; collection: string; id: string; record: RemoteRecord }
-  | { op: "delete"; collection: string; id: string };
+  | { op: "upsert"; collection: string; id: string; record: RemoteRecord; base?: string | null }
+  | { op: "delete"; collection: string; id: string; base?: string | null };
 
-export type ChangeResult = { collection: string; id: string; ok: boolean; error?: string };
+/** A rekord közben megváltozott a szerveren: ez a szerver változata (null: törölték). */
+export type Conflict = {
+  record: RemoteRecord | null;
+  version: string | null;
+  by: string;
+  at: string | null;
+};
+
+export type ChangeResult = {
+  collection: string;
+  id: string;
+  ok: boolean;
+  error?: string;
+  /** Sikeres mentés után a rekord új verziója a szerveren. */
+  version?: string | null;
+  conflict?: Conflict;
+};
+
+/** Rekordverziók gyűjteményenként (lásd ütközésfigyelés fent). */
+export type Versions = Record<string, Record<string, string | null>>;
+
+/** Rekordok cseréje/törlése a CrmData-ban, gyűjtemény + id szerint. */
+export function patchCollections(
+  data: CrmData,
+  items: { collection: string; id: string; record: RemoteRecord | null }[]
+): CrmData {
+  if (!items.length) return data;
+  const collections = toCollections(data);
+  for (const { collection, id, record } of items) {
+    const list = (collections[collection] ?? []).filter((r) => r.id !== id);
+    if (record) {
+      const i = (collections[collection] ?? []).findIndex((r) => r.id === id);
+      list.splice(i < 0 ? list.length : i, 0, record);
+    }
+    collections[collection] = list;
+  }
+  return fromCollections(collections);
+}
+
+const changeItem = (c: Change) => ({
+  collection: c.collection,
+  id: c.id,
+  record: c.op === "upsert" ? c.record : null,
+});
 
 const CORE = ["contacts", "companies", "deals", "tasks", "activities"] as const;
 const META_ID = "@";
@@ -135,7 +195,71 @@ export function applyResults(snap: Snapshot, changes: Change[], results: ChangeR
 
 // ─── HTTP + bejelentkezés ────────────────────────────────────────────────
 
-export type AuthUser = { username: string; name: string };
+export type AuthUser = {
+  id?: number;
+  username: string;
+  name: string;
+  email?: string;
+  /** Profilkép URL-je ("" vagy hiányzik: monogram). */
+  avatar?: string;
+  /** A backend adja; ha nincs, minden szabad (régi backend). */
+  permissions?: Permissions;
+};
+
+/** Felhasználókezelés (admin): a CRM felhasználói és a nyitott meghívók. */
+export type CrmUser = {
+  id: number;
+  username: string;
+  name: string;
+  email: string;
+  role: string;
+  active: boolean;
+  /** A rendszer tulajdonosa: nem módosítható. */
+  owner: boolean;
+  lastLogin: string | null;
+  avatar?: string;
+  online?: boolean;
+};
+/** A csapat egy tagja: ki van most bent a CRM-ben. */
+export type TeamMember = {
+  id: number;
+  name: string;
+  avatar: string;
+  online: boolean;
+  lastSeen: string | null;
+  me: boolean;
+};
+export type LogAction = "create" | "update" | "delete" | "comment" | "login";
+/** A napló egy sora: ki, mikor, mit csinált. */
+export type LogEntry = {
+  id: number;
+  at: string;
+  user: { id: number; name: string; avatar: string } | null;
+  /** A név a bejegyzés idején (törölt felhasználónál is megmarad). */
+  userName: string;
+  action: LogAction;
+  collection: string;
+  recordId: string;
+  /** A rekord címe a bejegyzés idején. */
+  title: string;
+  /** Módosításnál a megváltozott mezők kulcsai (egyedi mező: "custom.<kulcs>"). */
+  fields: string[];
+  /** Tevékenységnél (megjegyzés, hívás …): fajta, kivonat, melyik rekordhoz. */
+  detail: { kind?: string; excerpt?: string; related?: { type: string; id: string } };
+};
+export type LogQuery = {
+  before?: number;
+  user?: number;
+  collection?: string;
+  action?: LogAction;
+  limit?: number;
+};
+export type CrmInvite = { id: number; email: string; role: string; expiresAt: string };
+export type RoleOption = { id: string; label: string };
+export type InviteResult = CrmInvite & { link: string; emailSent: boolean };
+export type InviteInfo =
+  | { valid: false }
+  | { valid: true; email: string; role: string; roleLabel: string };
 export type AuthState =
   | { status: "checking" }
   | { status: "anonymous"; error?: string }
@@ -235,6 +359,12 @@ export function createApiClient(baseUrl: string, fetchImpl: typeof fetch = (...a
     },
     loadCollections: () =>
       request<{ collections: Collections }>("/crm-api/data/").then((r) => r.collections ?? {}),
+    /** Adatok és (ha a backend adja) rekordverziók az ütközésfigyeléshez. */
+    loadData: () =>
+      request<{ collections: Collections; versions?: Versions }>("/crm-api/data/").then((r) => ({
+        collections: r.collections ?? {},
+        versions: r.versions ?? null,
+      })),
     sync: (changes: Change[]) =>
       request<{ results: ChangeResult[] }>("/crm-api/sync/", {
         method: "POST",
@@ -246,6 +376,44 @@ export function createApiClient(baseUrl: string, fetchImpl: typeof fetch = (...a
         method: "POST",
         body: { folder, kind },
       }),
+    /** A bejelentkezett felhasználó a saját nevét és/vagy profilképét módosítja. */
+    async updateProfile(patch: { name?: string; avatar?: string }) {
+      setAuth(
+        fromSession(
+          await request<SessionResponse>("/crm-api/auth/me/", { method: "PATCH", body: patch })
+        )
+      );
+    },
+    /** A csapat: ki van most bent (a hívás egyben jelzi, hogy én bent vagyok). */
+    team: () => request<{ users: TeamMember[] }>("/crm-api/team/").then((r) => r.users ?? []),
+    /** A napló, a legújabb bejegyzéssel kezdve. */
+    log: (query: LogQuery = {}) => {
+      const params = new URLSearchParams();
+      for (const [key, value] of Object.entries(query))
+        if (value !== undefined && value !== "") params.set(key, String(value));
+      const qs = params.toString();
+      return request<{ entries: LogEntry[]; more: boolean }>(`/crm-api/log/${qs ? `?${qs}` : ""}`);
+    },
+    listUsers: () =>
+      request<{ users: CrmUser[]; invites: CrmInvite[]; roles: RoleOption[] }>("/crm-api/users/"),
+    invite: (email: string, role: string) =>
+      request<InviteResult>("/crm-api/users/invite/", { method: "POST", body: { email, role } }),
+    revokeInvite: (id: number) => request(`/crm-api/users/invites/${id}/`, { method: "DELETE" }),
+    updateUser: (id: number, patch: { role?: string; active?: boolean }) =>
+      request<CrmUser>(`/crm-api/users/${id}/`, { method: "PATCH", body: patch }),
+    /** Meghívó link (bejelentkezés nélkül): kinek és milyen szerepkörrel szól. */
+    inviteInfo: (token: string) =>
+      request<InviteInfo>(`/crm-api/invite/${encodeURIComponent(token)}/`),
+    /** A meghívott létrehozza a fiókját; utána be is van jelentkezve. */
+    async acceptInvite(token: string, name: string, password: string) {
+      // Friss CSRF-token (első látogatáskor még nincs).
+      if (!csrfToken) await request<SessionResponse>("/crm-api/auth/me/").catch(() => null);
+      const s = await request<SessionResponse>(`/crm-api/invite/${encodeURIComponent(token)}/`, {
+        method: "POST",
+        body: { name, password },
+      });
+      setAuth(fromSession(s));
+    },
     /** Push értesítések: a szerver nyilvános (VAPID) kulcsa. */
     pushKey: () => request<{ publicKey: string }>("/crm-api/push/").then((r) => r.publicKey),
     /** Ez a készülék kérjen értesítést (a böngésző feliratkozása). */
@@ -301,28 +469,85 @@ export class SyncError extends Error {
  * Tároló-adapter az API-hoz. A mentések sorban mennek (egyszerre egy kérés);
  * gyors egymás utáni módosításoknál a legutolsó állapot megy át.
  */
-export function apiAdapter(client: ApiClient): StorageAdapter {
+export function apiAdapter(
+  client: ApiClient,
+  /** Mehet-e a módosítás (jogosultság); ami nem, az el sem indul. */
+  allowed: (change: Change) => boolean = () => true
+): StorageAdapter {
   let snapshot: Snapshot = new Map();
   let latest: CrmData | null = null;
   let running: Promise<void> | null = null;
+  // Rekordverziók a szerverről; null: a backend nem ad (nincs ütközésfigyelés).
+  let versions: Map<string, string | null> | null = null;
+  let onConflict: ((items: ReturnType<typeof changeItem>[], messages: string[]) => void) | null =
+    null;
+  const key = (collection: string, id: string) => `${collection}\u0000${id}`;
+
+  const toMap = (v: Versions | null) => {
+    if (!v) return null;
+    const map = new Map<string, string | null>();
+    for (const [collection, ids] of Object.entries(v))
+      for (const [id, version] of Object.entries(ids ?? {})) map.set(key(collection, id), version);
+    return map;
+  };
+
+  async function load() {
+    if (client.loadData) {
+      const r = await client.loadData();
+      return { collections: r.collections, versions: toMap(r.versions) };
+    }
+    return { collections: await client.loadCollections(), versions: null };
+  }
+
+  /** A módosítás mellé: melyik szerverváltozatot szerkesztettük (új rekord: null). */
+  function withBase(change: Change): Change {
+    if (!versions) return change;
+    const k = key(change.collection, change.id);
+    if (versions.has(k)) return { ...change, base: versions.get(k) ?? null };
+    return change.op === "upsert" ? { ...change, base: null } : change;
+  }
 
   async function flush() {
     while (latest) {
       const target = latest;
       latest = null;
-      const changes = diffSnapshots(snapshot, target);
+      const changes = diffSnapshots(snapshot, target).filter(allowed).map(withBase);
       if (!changes.length) continue;
       const results = await client.sync(changes);
       snapshot = applyResults(snapshot, changes, results);
-      const failures = results.filter((r) => !r.ok);
+      const conflicts: ReturnType<typeof changeItem>[] = [];
+      const messages: string[] = [];
+      for (const r of results) {
+        const k = key(r.collection, r.id);
+        if (r.ok && "version" in r) {
+          if (r.version == null) versions?.delete(k);
+          else versions?.set(k, r.version);
+        }
+        if (!r.ok && r.conflict) {
+          // A szerver változata nyer: az nem íródik felül, a helyi módosítás nem megy újra.
+          const record = r.conflict.record;
+          const coll = snapshot.get(r.collection) ?? new Map<string, string>();
+          if (record) coll.set(r.id, JSON.stringify(record));
+          else coll.delete(r.id);
+          snapshot.set(r.collection, coll);
+          if (record) versions?.set(k, r.conflict.version);
+          else versions?.delete(k);
+          conflicts.push({ collection: r.collection, id: r.id, record });
+          messages.push(r.error ?? r.id);
+        }
+      }
+      if (conflicts.length) onConflict?.(conflicts, messages);
+      const failures = results.filter((r) => !r.ok && !r.conflict);
       if (failures.length) throw new SyncError(failures);
     }
   }
 
   return {
     async load() {
-      const data = fromCollections(await client.loadCollections());
+      const r = await load();
+      const data = fromCollections(r.collections);
       snapshot = snapshotOf(data);
+      versions = r.versions;
       return data;
     },
     markSynced(data) {
@@ -336,6 +561,34 @@ export function apiAdapter(client: ApiClient): StorageAdapter {
         });
       }
       return running;
+    },
+    onConflict(listener) {
+      onConflict = listener;
+    },
+    async refresh(normalize, getLocal) {
+      if (running || latest) return null;
+      const r = await load();
+      // Közben mentés indult: most kimarad, a következő frissítés behozza.
+      if (running || latest) return null;
+      const local = getLocal();
+      const pending = diffSnapshots(snapshot, local);
+      const server = normalize(fromCollections(r.collections));
+      const next = r.versions;
+      // A még el nem mentett helyi módosítások a régi alapverzióval mennek:
+      // ha közben más is módosította, az ütközésként derül ki.
+      if (next && versions) {
+        for (const c of pending) {
+          const k = key(c.collection, c.id);
+          if (versions.has(k)) next.set(k, versions.get(k) ?? null);
+          else next.delete(k);
+        }
+      }
+      snapshot = snapshotOf(server);
+      versions = next;
+      return {
+        data: patchCollections(server, pending.map(changeItem)),
+        dirty: pending.length > 0,
+      };
     },
     async clear() {
       // Szándékosan nem töröl a backendről: ott a weboldal tartalma is van.

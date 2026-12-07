@@ -403,6 +403,10 @@ védi, nem az, hogy a cím nem kereshető.
 
 ### Backend bekötése (bejelentkezés + szerveres tárolás)
 
+> **Kész backend:** a `backend/` mappában egy telepíthető Django-alkalmazás
+> (`synel_crm`) valósítja meg az alábbi szerződést – telepítés és beállítás:
+> [`backend/README.md`](backend/README.md).
+
 Alapból az adatok a böngésző `localStorage`-ában vannak (demóhoz jó). Ha a
 **`VITE_API_URL`** be van állítva, a CRM egy API-n keresztül tárol, és
 bejelentkezést kér (`components/crm/AuthGate.tsx`, `src/crm/remote.ts`):
@@ -429,6 +433,18 @@ ugyfel.hu (weboldal)         ──csak olvas, publikus──▶  API
   JSON-tárolóba ír, vagy a meglévő tábláiba (pl. a weboldal blogposztjai közé).
 - **Mentés:** csak a különbség megy át (új, módosult, törölt rekord), sorban.
   Ami nem sikerült, az hibasávot kap, és a következő módosításkor újra megy.
+- **Ütközésfigyelés (ajánlott):** ha a `/data/` válasz `versions` mezőt is ad
+  (`{ [gyűjtemény]: { [id]: verzió } }`, pl. a rekord JSON-jának hash-e), a CRM
+  minden módosításhoz elküldi, melyik verziót szerkesztette (`base`; új
+  rekordnál `null`). Ha a szerveren közben megváltozott, a backend nem menti,
+  hanem `{ ok: false, error, conflict: { record, version, by, at } }` választ
+  ad (`record: null`: közben törölték). A CRM ekkor a szerver változatát tölti
+  be, és sárga sávban kiírja, ki módosította. Sikeres mentésnél a válasz
+  `version` mezője a rekord új verziója. `base` nélkül (régebbi CRM) a backend
+  nem ellenőriz.
+- **Frissítés:** backendes módban a CRM percenként, és amikor a lap újra
+  látható lesz, újratölti a `/data/`-t, így a többiek módosításai is
+  megjelennek. A még el nem mentett helyi módosítások megmaradnak.
 - **Munkamenet:** süti alapú (`credentials: "include"`), a nem olvasó kérések
   `X-CSRFToken` fejlécet kapnak a `/me/` válaszából. Ehhez a CRM és az API
   egy domain alatt legyen (pl. `app.ugyfel.hu` és `api.ugyfel.hu`), különben
@@ -457,8 +473,72 @@ kulccsal aláírva. Az üzenet JSON: `{ title, body, url, tag }`, például új
 ajánlatkérésnél `{ "title": "Új ajánlatkérés", "body": "Kiss Anna · Weboldal",
 "url": "/deals?id=<azonosító>" }`. A push szolgáltató 404-es vagy 410-es
 válaszánál a feliratkozást törölni kell. Kész megvalósítás Djangóban: a
-Synelweb backend `crm/push.py` fájlja (a kulcspárt első használatkor maga
-generálja és tárolja).
+`backend/synel_crm/push.py` (a kulcspárt első használatkor maga generálja és
+tárolja).
+
+### Felhasználók és szerepkörök (backendes mód)
+
+Nyílt regisztráció nincs: az admin a **Beállítások → Felhasználók** kártyán
+e-mail-címre meghívót küld, a meghívott a linken (`/invite?token=…`) adja meg
+a nevét és a jelszavát. Ha a backend nem tud e-mailt küldeni, a kártya mutatja
+a linket, és kézzel továbbítható. Mindenki a **Profilom** kártyán (vagy a
+menü alján a nevére kattintva) szerkesztheti a saját nevét.
+
+A mag az admint ismeri. A többi szerepkört a backend kínálja fel (a Synelweb
+backendben a `CRM_ROLES` változóval, alapból `manager,employee,editor`);
+melyik ügyfélnél melyik kell, azt a telepítéskor tisztázzuk.
+
+| Szerepkör (`role`)            | Üzlet (`business`)         | Pénzügy (`finance`) | Tartalom (`content`) | Export | Felhasználók |
+| ----------------------------- | -------------------------- | ------------------- | -------------------- | ------ | ------------ |
+| `admin` – Adminisztrátor      | teljes                     | teljes              | teljes               | ✓      | ✓            |
+| `manager` – Üzletvezető       | teljes                     | teljes              | teljes               | ✓      | –            |
+| `employee` – Alkalmazott      | szerkesztés, törlés nélkül | –                   | –                    | –      | –            |
+| `editor` – Tartalomszerkesztő | –                          | –                   | teljes               | –      | –            |
+
+Területek: az **üzlet** a kapcsolatok, cégek, ajánlatok, feladatok,
+tevékenységek és dokumentumok; a **pénzügy** a diagramok és a pénzügyi
+bővítmények (szerződések, kiadások); a **tartalom** a tartalmi bővítmények.
+Egy bővítmény a területét az `area` mezővel adja meg (`"business"`,
+`"finance"` vagy `"content"`); ha nincs megadva, a tartalmi csoportba tartozó
+bővítmény tartalom, a többi üzlet. A menü, az oldalak, a törlés gombok és a
+mentés is ehhez igazodik, de a tényleges védelem a backendé: minden módosítást
+ott is ellenőrizni kell.
+
+A backend szerződése:
+
+| Végpont                               | Leírás                                                                                          |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `GET /crm-api/auth/me/` (és login)    | a `user` mezőben `{ username, name, email, permissions }`                                       |
+| `PATCH /crm-api/auth/me/`             | `{ name }`: saját név módosítása → az új munkamenet-adat                                        |
+| `GET /crm-api/users/`                 | csak admin: `{ users, invites, roles }`                                                         |
+| `POST /crm-api/users/invite/`         | `{ email, role }` → a meghívó `{ …, link, emailSent }`                                          |
+| `DELETE /crm-api/users/invites/<id>/` | meghívó visszavonása                                                                            |
+| `PATCH /crm-api/users/<id>/`          | `{ role?, active? }`: szerepkör vagy hozzáférés módosítása                                      |
+| `GET /crm-api/invite/<token>/`        | nyilvános: `{ valid, email, role, roleLabel }`                                                  |
+| `POST /crm-api/invite/<token>/`       | nyilvános, CSRF-fel: `{ name, password }` → fiók létrehozása, bejelentkeztetés, munkamenet-adat |
+
+Profilkép, „ki van bent” és napló (szintén backendes módban):
+
+| Végpont                   | Leírás                                                                                                                             |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `PATCH /crm-api/auth/me/` | `{ avatar }`: a feltöltött profilkép URL-je (`""`: eltávolítás); a `user` mezőben `avatar`                                         |
+| `GET /crm-api/team/`      | `{ users: [{ id, name, avatar, online, lastSeen, me }] }`; a CRM percenként hívja, amíg látható, ez jelzi, hogy a hívó bent van    |
+| `GET /crm-api/log/`       | csak `permissions.log` esetén: `{ entries, more }`, a legújabbal kezdve; szűrők: `before`, `user`, `collection`, `action`, `limit` |
+
+A naplót az admin és az üzletvezető látja (`permissions.log`). A napló egy sora: `{ id, at, user: { id, name, avatar } | null, userName,
+action, collection, recordId, title, fields, detail }`, ahol az `action`
+`create`, `update`, `delete`, `comment` (új tevékenység, pl. megjegyzés egy
+feladathoz) vagy `login`. Módosításnál a `fields` a megváltozott mezők
+kulcsai (egyedi mező: `custom.<kulcs>`), tevékenységnél a `detail`
+`{ kind, excerpt, related }`. A backend a mentéskor (sync) írja, és ugyanannak
+a felhasználónak ugyanarra a rekordra vonatkozó, rövid időn belüli
+módosításait egy sorba vonja.
+
+A `permissions` formátuma:
+`{ role, areas: { business, finance, content }, export, users, log }`, ahol egy
+terület szintje `"none"`, `"edit"` (törlés nélkül) vagy `"full"`. Ha a backend
+nem küld `permissions` mezőt (régebbi backend), a felhasználó teljes
+hozzáférést kap, ahogy eddig.
 
 ## Képfeltöltés (Cloudinary)
 
