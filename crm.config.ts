@@ -47,6 +47,7 @@ export default defineCrmConfig({
     "certificates",
     "reviews",
     "news",
+    "sitechecks",
   ],
   // Szerződések: a szolgáltatás a weboldal Szolgáltatásai közül választható.
   addonSettings: {

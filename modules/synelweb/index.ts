@@ -8,5 +8,14 @@ import news from "./news";
 import packages from "./packages";
 import portfolio from "./portfolio";
 import reviews from "./reviews";
+import sitechecks from "./sitechecks";
 
-export const synelwebAddons = () => [packages, portfolio, articles, certificates, reviews, news];
+export const synelwebAddons = () => [
+  packages,
+  portfolio,
+  articles,
+  certificates,
+  reviews,
+  news,
+  sitechecks,
+];

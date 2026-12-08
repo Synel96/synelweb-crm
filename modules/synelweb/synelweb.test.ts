@@ -36,6 +36,7 @@ describe("Synelweb tartalomtípusok", () => {
       "certificates",
       "reviews",
       "news",
+      "sitechecks",
     ]);
   });
 
