@@ -431,8 +431,7 @@ export function createApiClient(baseUrl: string, fetchImpl: typeof fetch = (...a
         body: { publicId },
       }).then((r) => r.url),
     /** Egy Merengő-rendelés privát fájlja: kisebb kép / lejátszható zene (sütivel nyílik). */
-    merengoPreview: (id: number) =>
-      `${baseUrl.replace(/\/$/, "")}/crm-api/merengo/files/${id}/preview/`,
+    merengoPreview: (id: number) => `${root}/crm-api/merengo/files/${id}/preview/`,
     /** Rövid ideig érvényes link az eredeti fájlhoz. */
     merengoFileUrl: (id: number) =>
       request<{ url: string }>(`/crm-api/merengo/files/${id}/link/`, { method: "POST" }).then(

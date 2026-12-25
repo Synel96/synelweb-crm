@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { navigate } from "vike/client/router";
+import { usePageContext } from "vike-react/usePageContext";
 import { DataTable, type Column } from "@/components/crm/DataTable";
-import { CrmPage } from "@/components/crm/Page";
-import { useUrlTarget } from "@/components/crm/useUrlTarget";
+import { CrmPage, EmptyState } from "@/components/crm/Page";
+import { recordHref } from "@/components/crm/useUrlTarget";
 import { Badge } from "@/components/ui/badge";
 import { Input, NativeSelect } from "@/components/ui/input";
 import { formatDate, t } from "@/src/crm/i18n";
@@ -17,7 +19,7 @@ import {
   type MerengoOrder,
   type OrderStatus,
 } from "../../merengo";
-import { MerengoOrderSheet } from "../../MerengoOrderSheet";
+import { BackToOrders, MerengoOrderPage } from "../../MerengoOrderPage";
 
 const columns: Column<MerengoOrder>[] = [
   { key: "name", header: "Név", cell: (o) => o.name },
@@ -49,8 +51,9 @@ const columns: Column<MerengoOrder>[] = [
 ];
 
 export default function Page() {
-  const { data, store } = useCrm();
-  const [target, setTarget] = useUrlTarget();
+  const { data, status: loading, store } = useCrm();
+  // /merengo?id=… egy rendelés oldala (így az értesítések is ide nyílnak).
+  const { id } = usePageContext().urlParsed.search;
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"" | "open" | OrderStatus>("");
   const orders = (data.addons[MERENGO_ID] as MerengoData | undefined)?.orders ?? [];
@@ -59,19 +62,23 @@ export default function Page() {
     .filter((o) => matchesQuery(query, o.name, o.email, o.recipient, o.occasion))
     .sort(byUrgency);
 
-  // Bezáráskor a tartalom a kicsúszó animáció végéig látható marad.
-  const id = target?.mode === "edit" ? target.id : null;
-  const [lastId, setLastId] = useState(id);
-  if (id !== null && id !== lastId) setLastId(id);
-  const order = orders.find((o) => o.id === (id ?? lastId)) ?? null;
-
-  const setStatus = (status: OrderStatus) =>
+  const setStatus = (id: string, status: OrderStatus) =>
     store.updateAddon<MerengoData>(MERENGO_ID, (current) => ({
       ...current,
-      orders: current.orders.map((o) =>
-        o.id === order?.id ? withStatus(o, status, new Date()) : o
-      ),
+      orders: current.orders.map((o) => (o.id === id ? withStatus(o, status, new Date()) : o)),
     }));
+
+  if (id) {
+    const order = orders.find((o) => o.id === id);
+    return order ? (
+      <MerengoOrderPage key={id} order={order} onStatus={(status) => setStatus(id, status)} />
+    ) : (
+      <CrmPage title="Merengő">
+        {loading !== "loading" && <EmptyState>Ez a rendelés nem található.</EmptyState>}
+        <BackToOrders />
+      </CrmPage>
+    );
+  }
 
   return (
     <CrmPage title="Merengő">
@@ -107,14 +114,7 @@ export default function Page() {
         columns={columns}
         rowLabel={(o) => o.name}
         filtered={query !== "" || filter !== ""}
-        onOpen={(o) => setTarget({ mode: "edit", id: o.id })}
-      />
-      <MerengoOrderSheet
-        key={order?.id}
-        order={order}
-        open={id !== null}
-        onClose={() => setTarget(null)}
-        onStatus={setStatus}
+        onOpen={(o) => void navigate(recordHref("/merengo", o.id))}
       />
     </CrmPage>
   );

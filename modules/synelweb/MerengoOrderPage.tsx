@@ -1,16 +1,10 @@
-import { DownloadIcon } from "lucide-react";
+import { ArrowLeftIcon, DownloadIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label, NativeSelect } from "@/components/ui/input";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
-import { accentButton } from "@/components/crm/Page";
+import { Card } from "@/components/ui/card";
+import { accentButton, CrmPage } from "@/components/crm/Page";
 import { formatDate, formatDateTime } from "@/src/crm/i18n";
 import { useCan } from "@/src/crm/permissions";
 import { getApiClient } from "@/src/crm/remote";
@@ -24,25 +18,21 @@ import {
 
 /** A szokásos következő lépés egy gombbal. */
 const NEXT: Partial<Record<OrderStatus, { status: OrderStatus; label: string }>> = {
-  new: { status: "in_progress", label: "Elkezdem" },
+  new: { status: "in_progress", label: "Rendelés elfogadása" },
   in_progress: { status: "delivered", label: "Átadtam" },
 };
 
-export function MerengoOrderSheet({
+/** Egy rendelés teljes oldala: balra, amiből készül, jobbra az állapota és az adatai. */
+export function MerengoOrderPage({
   order,
-  open,
-  onClose,
   onStatus,
 }: {
-  order: MerengoOrder | null;
-  open: boolean;
-  onClose: () => void;
+  order: MerengoOrder;
   onStatus: (status: OrderStatus) => void;
 }) {
   const canEdit = useCan("edit");
   const [error, setError] = useState(false);
 
-  if (!order) return null;
   const of = (kind: OrderFile["kind"], key?: "place" | "figure", index?: number) =>
     order.files.filter((f) => f.kind === kind && (!key || f[key] === (index ?? null)));
   const download = (file: OrderFile) => {
@@ -53,16 +43,16 @@ export function MerengoOrderSheet({
   const expires = filesExpireAt(order);
 
   return (
-    <Sheet open={open} onOpenChange={(value) => !value && onClose()}>
-      <SheetContent className="w-full overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-2xl">
-        <SheetHeader>
-          <SheetTitle>{order.name}</SheetTitle>
-          <SheetDescription>
-            {order.occasion}
-            {order.submittedAt && ` · beérkezett: ${formatDateTime(order.submittedAt)}`}
-          </SheetDescription>
-        </SheetHeader>
-        <div className="flex flex-col gap-7 px-4 pb-8">
+    <CrmPage title={order.name}>
+      <div className="-mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        <BackToOrders />
+        <p className="text-muted-foreground">
+          {order.occasion}
+          {order.submittedAt && ` · beérkezett: ${formatDateTime(order.submittedAt)}`}
+        </p>
+      </div>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <Card className="gap-6 lg:sticky lg:top-6 lg:order-last">
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-end gap-3">
               <div className="flex flex-col gap-1.5">
@@ -106,7 +96,7 @@ export function MerengoOrderSheet({
             </p>
           )}
 
-          <dl className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+          <dl className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-1">
             <Fact label="E-mail">
               <a href={`mailto:${order.email}`} className="text-(--crm-accent) hover:underline">
                 {order.email}
@@ -134,7 +124,8 @@ export function MerengoOrderSheet({
               </Fact>
             )}
           </dl>
-
+        </Card>
+        <div className="flex min-w-0 flex-col gap-6">
           {error && (
             <p role="alert" className="text-destructive">
               A fájlt nem sikerült megnyitni. Próbáld újra!
@@ -172,8 +163,20 @@ export function MerengoOrderSheet({
             </Part>
           )}
         </div>
-      </SheetContent>
-    </Sheet>
+      </div>
+    </CrmPage>
+  );
+}
+
+export function BackToOrders() {
+  return (
+    <a
+      href="/merengo"
+      className="inline-flex items-center gap-1.5 py-1 font-medium text-(--crm-accent) hover:underline"
+    >
+      <ArrowLeftIcon className="size-4" aria-hidden />
+      Vissza a rendelésekhez
+    </a>
   );
 }
 
@@ -205,10 +208,10 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-3 border-t pt-5">
-      <h3 className="text-base font-semibold break-words">{title}</h3>
+    <Card role="region" aria-label={title} className="gap-4">
+      <h2 className="text-lg font-semibold break-words">{title}</h2>
       {children}
-    </section>
+    </Card>
   );
 }
 
@@ -227,7 +230,7 @@ type FilesProps = { files: OrderFile[]; onOpen: (file: OrderFile) => void };
 function Photos({ files, onOpen }: FilesProps) {
   if (!files.length) return null;
   return (
-    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-4">
       {files.map((file) => (
         <li key={file.id} className="flex min-w-0 flex-col gap-1">
           <button
