@@ -37,6 +37,7 @@ describe("Synelweb tartalomtípusok", () => {
       "reviews",
       "news",
       "sitechecks",
+      "merengo",
     ]);
   });
 

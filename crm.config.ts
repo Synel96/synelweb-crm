@@ -48,6 +48,7 @@ export default defineCrmConfig({
     "reviews",
     "news",
     "sitechecks",
+    "merengo",
   ],
   // Szerződések: a szolgáltatás a weboldal Szolgáltatásai közül választható.
   addonSettings: {

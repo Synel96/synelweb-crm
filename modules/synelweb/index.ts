@@ -4,6 +4,7 @@
  */
 import articles from "./articles";
 import certificates from "./certificates";
+import merengo from "./merengo";
 import news from "./news";
 import packages from "./packages";
 import portfolio from "./portfolio";
@@ -18,4 +19,5 @@ export const synelwebAddons = () => [
   reviews,
   news,
   sitechecks,
+  merengo,
 ];
