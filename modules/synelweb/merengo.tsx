@@ -5,6 +5,7 @@
  */
 import { GiftIcon } from "lucide-react";
 import { defineAddon } from "@/src/crm/addons";
+import { formatMoney } from "@/src/crm/i18n";
 
 export const MERENGO_ID = "merengo";
 
@@ -43,10 +44,19 @@ export type MerengoOrder = {
   scene: string;
   sceneIdea: string;
   sceneTitle: string;
-  places: { title: string; story: string }[];
+  /** Jogdíjmentes zene neve, ha nem sajátot küldött. */
+  sceneMusic: string;
+  places: { title: string; story: string; music: string }[];
   figures: { kind: "person" | "pet"; name: string; about: string }[];
   /** Ami felárral jár, szavakkal. */
   extras: string[];
+  /** Amit a vevő rendeléskor látott (null: még nem voltak kiírva árak). */
+  price: {
+    lines: { name: string; amount: number }[];
+    total: number;
+    /** Egyedi helyszínnél a pontos árat külön kell megbeszélni. */
+    atLeast: boolean;
+  } | null;
   letter: string;
   /** A választott QR-kártya neve. */
   card: string;
@@ -68,6 +78,9 @@ function normalize(raw: unknown): MerengoData {
   const orders = (raw as Partial<MerengoData> | null)?.orders;
   return { orders: Array.isArray(orders) ? orders : [] };
 }
+
+export const priceText = (price: MerengoOrder["price"]) =>
+  price ? formatMoney(price.total) + (price.atLeast ? "-tól" : "") : "—";
 
 export const isOpen = (order: MerengoOrder) =>
   order.status === "new" || order.status === "in_progress";

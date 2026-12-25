@@ -5,11 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Label, NativeSelect } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { accentButton, CrmPage } from "@/components/crm/Page";
-import { formatDate, formatDateTime } from "@/src/crm/i18n";
+import { formatDate, formatDateTime, formatMoney } from "@/src/crm/i18n";
 import { useCan } from "@/src/crm/permissions";
 import { getApiClient } from "@/src/crm/remote";
 import {
   filesExpireAt,
+  priceText,
   STATUSES,
   type MerengoOrder,
   type OrderFile,
@@ -85,7 +86,27 @@ export function MerengoOrderPage({
             </p>
           </div>
 
-          {order.extras.length > 0 && (
+          {order.price && (
+            <dl aria-label="Ár" className="flex flex-col gap-1.5 text-sm">
+              {order.price.lines.map(({ name, amount }) => (
+                <div key={name} className="flex justify-between gap-4">
+                  <dt className="text-muted-foreground">{name}</dt>
+                  <dd className="whitespace-nowrap tabular-nums">{formatMoney(amount)}</dd>
+                </div>
+              ))}
+              <div className="flex justify-between gap-4 border-t pt-2 text-base font-semibold">
+                <dt>Összesen</dt>
+                <dd className="whitespace-nowrap tabular-nums">{priceText(order.price)}</dd>
+              </div>
+              {order.price.atLeast && (
+                <p className="text-muted-foreground text-xs">
+                  Az egyedi fő helyszín pontos árát elfogadás előtt írd meg a vevőnek.
+                </p>
+              )}
+            </dl>
+          )}
+
+          {!order.price && order.extras.length > 0 && (
             <p className="flex flex-wrap items-center gap-2">
               <span className="font-medium">Felárral:</span>
               {order.extras.map((extra) => (
@@ -137,6 +158,7 @@ export function MerengoOrderPage({
             <Words label="Az egyedi helyszín">{order.sceneIdea}</Words>
             <Photos files={of("memory")} onOpen={download} />
             <Songs files={of("audio", "place")} onOpen={download} />
+            <Words label="Jogdíjmentes zene">{order.sceneMusic}</Words>
           </Part>
 
           {order.places.map((place, i) => (
@@ -144,6 +166,7 @@ export function MerengoOrderPage({
               <Words>{place.story}</Words>
               <Photos files={of("place", "place", i + 1)} onOpen={download} />
               <Songs files={of("audio", "place", i + 1)} onOpen={download} />
+              <Words label="Jogdíjmentes zene">{place.music}</Words>
             </Part>
           ))}
 

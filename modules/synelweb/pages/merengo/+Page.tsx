@@ -13,6 +13,7 @@ import {
   byUrgency,
   isOpen,
   MERENGO_ID,
+  priceText,
   STATUSES,
   withStatus,
   type MerengoData,
@@ -37,10 +38,10 @@ const columns: Column<MerengoOrder>[] = [
     cell: (o) => <Badge variant={STATUSES[o.status].badge}>{STATUSES[o.status].label}</Badge>,
   },
   {
-    key: "extras",
-    header: "Felárral",
+    key: "price",
+    header: "Ár",
     hideOnMobile: true,
-    cell: (o) => o.extras.join(", ") || "—",
+    cell: (o) => <span className="whitespace-nowrap">{priceText(o.price)}</span>,
   },
   {
     key: "submittedAt",
