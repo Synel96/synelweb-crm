@@ -12,6 +12,8 @@ export const MERENGO_ID = "merengo";
 /** Az állapotok sorrendben: név és jelvényszín. */
 export const STATUSES = {
   new: { label: "Új", badge: "accent" },
+  awaiting: { label: "Fizetésre vár", badge: "warning" },
+  paid: { label: "Fizetve", badge: "accent" },
   in_progress: { label: "Készül", badge: "warning" },
   delivered: { label: "Átadva", badge: "success" },
   cancelled: { label: "Lemondva", badge: "outline" },
@@ -57,6 +59,25 @@ export type MerengoOrder = {
     /** Egyedi helyszínnél a pontos árat külön kell megbeszélni. */
     atLeast: boolean;
   } | null;
+  /** Rendelésszám, a vevő és az utalás közleménye is ezt használja. */
+  number: string;
+  billing: {
+    name: string;
+    taxNumber: string;
+    country: string;
+    zip: string;
+    city: string;
+    address: string;
+  } | null;
+  /** A fizetés módja, szavakkal. */
+  payment: string;
+  /** Kérte, hogy a 14 napos elállási idő előtt kezdjük el. */
+  earlyStart: boolean;
+  /** Amit az elfogadó levélben írtunk. */
+  finalPrice: number | null;
+  workDays: number | null;
+  offeredAt: string | null;
+  paidAt: string | null;
   letter: string;
   /** A választott QR-kártya neve. */
   card: string;
@@ -82,8 +103,35 @@ function normalize(raw: unknown): MerengoData {
 export const priceText = (price: MerengoOrder["price"]) =>
   price ? formatMoney(price.total) + (price.atLeast ? "-tól" : "") : "—";
 
+/** A listában: a megírt végleges ár, addig a várható. */
+export const orderPrice = (order: MerengoOrder) =>
+  order.finalPrice ? formatMoney(order.finalPrice) : priceText(order.price);
+
+/** Kézzel csak az állítható be, amihez nem tartozik levél, vagy a levél már elment. */
+export const canSetStatus = (order: MerengoOrder, status: OrderStatus) =>
+  status === order.status ||
+  (status === "awaiting"
+    ? order.offeredAt !== null
+    : status === "paid"
+      ? order.paidAt !== null
+      : true);
+
+/** Elfogadó levél: amíg nincs kifizetve vagy lezárva. */
+export const canOffer = (order: MerengoOrder) => isOpen(order) && !order.paidAt;
+
+/** Egy sorban vagy több sorban, ahogy a számlára kell. */
+export function billingLines({ billing }: MerengoOrder): string[] {
+  if (!billing) return [];
+  return [
+    billing.name,
+    `${billing.zip} ${billing.city}, ${billing.address}`,
+    ...(billing.country === "Magyarország" ? [] : [billing.country]),
+    ...(billing.taxNumber ? [`Adószám: ${billing.taxNumber}`] : []),
+  ];
+}
+
 export const isOpen = (order: MerengoOrder) =>
-  order.status === "new" || order.status === "in_progress";
+  order.status !== "delivered" && order.status !== "cancelled";
 
 /** Elöl a nyitottak, a legsürgősebbel; utánuk a lezártak, a legfrissebbel. */
 export function byUrgency(a: MerengoOrder, b: MerengoOrder): number {

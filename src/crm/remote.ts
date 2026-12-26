@@ -432,6 +432,15 @@ export function createApiClient(baseUrl: string, fetchImpl: typeof fetch = (...a
       }).then((r) => r.url),
     /** Egy Merengő-rendelés privát fájlja: kisebb kép / lejátszható zene (sütivel nyílik). */
     merengoPreview: (id: number) => `${root}/crm-api/merengo/files/${id}/preview/`,
+    /** Merengő-rendelés elfogadása: a vevő levélben kapja meg az árat és az utalás adatait. */
+    merengoOffer: (id: string, offer: { price: number; days: number; note: string }) =>
+      request<{ sent: boolean }>(`/crm-api/merengo/orders/${id}/offer/`, {
+        method: "POST",
+        body: offer,
+      }),
+    /** Megjött a pénz; `sent`: elment-e a vevőnek a visszaigazolás. */
+    merengoPaid: (id: string) =>
+      request<{ sent: boolean }>(`/crm-api/merengo/orders/${id}/paid/`, { method: "POST" }),
     /** Rövid ideig érvényes link az eredeti fájlhoz. */
     merengoFileUrl: (id: number) =>
       request<{ url: string }>(`/crm-api/merengo/files/${id}/link/`, { method: "POST" }).then(

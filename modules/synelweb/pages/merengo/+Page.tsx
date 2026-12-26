@@ -13,7 +13,7 @@ import {
   byUrgency,
   isOpen,
   MERENGO_ID,
-  priceText,
+  orderPrice,
   STATUSES,
   withStatus,
   type MerengoData,
@@ -41,7 +41,7 @@ const columns: Column<MerengoOrder>[] = [
     key: "price",
     header: "Ár",
     hideOnMobile: true,
-    cell: (o) => <span className="whitespace-nowrap">{priceText(o.price)}</span>,
+    cell: (o) => <span className="whitespace-nowrap">{orderPrice(o)}</span>,
   },
   {
     key: "submittedAt",
@@ -72,7 +72,12 @@ export default function Page() {
   if (id) {
     const order = orders.find((o) => o.id === id);
     return order ? (
-      <MerengoOrderPage key={id} order={order} onStatus={(status) => setStatus(id, status)} />
+      <MerengoOrderPage
+        key={id}
+        order={order}
+        onStatus={(status) => setStatus(id, status)}
+        onChanged={() => store.refresh()}
+      />
     ) : (
       <CrmPage title="Merengő">
         {loading !== "loading" && <EmptyState>Ez a rendelés nem található.</EmptyState>}

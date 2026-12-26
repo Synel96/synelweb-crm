@@ -1,0 +1,157 @@
+import { useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Input, Label, Textarea } from "@/components/ui/input";
+import { accentButton } from "@/components/crm/Page";
+import { formatDate, formatMoney } from "@/src/crm/i18n";
+import { ApiError, getApiClient } from "@/src/crm/remote";
+import { canOffer, type MerengoOrder } from "./merengo";
+
+/** Rendelés elfogadása az árral és a határidővel, majd a fizetés beérkezése; mindkettő levéllel jár. */
+export function MerengoPayment({
+  order,
+  canEdit,
+  onChanged,
+}: {
+  order: MerengoOrder;
+  canEdit: boolean;
+  onChanged: () => Promise<void>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [unsent, setUnsent] = useState(false);
+  const api = getApiClient();
+  const id = order.id.replace("mo-", "");
+
+  const run = async (action: () => Promise<{ sent: boolean }>) => {
+    setBusy(true);
+    setError("");
+    try {
+      const { sent } = await action();
+      setUnsent(!sent);
+      setOpen(false);
+      await onChanged();
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.status >= 400 && !err.message.startsWith("HTTP")
+          ? err.message
+          : "Nem sikerült elérni a szervert. Próbáld újra!"
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const paid = () => run(() => api!.merengoPaid(id));
+  const offer = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    void run(() =>
+      api!.merengoOffer(id, {
+        price: Number(data.get("price")),
+        days: Number(data.get("days")),
+        note: String(data.get("note")).trim(),
+      })
+    );
+  };
+
+  const may = canEdit && api !== null;
+  const awaiting = order.status === "awaiting";
+  if (!order.offeredAt && !(may && canOffer(order))) return null;
+
+  return (
+    <section aria-label="Elfogadás és fizetés" className="flex flex-col gap-3 border-t pt-4">
+      {order.offeredAt && order.finalPrice && (
+        <p className="text-sm">
+          <strong className="tabular-nums">{formatMoney(order.finalPrice)}</strong>, a fizetés után{" "}
+          {order.workDays} munkanap.
+          <span className="text-muted-foreground block text-xs">
+            Elfogadó levél: {formatDate(order.offeredAt)}
+            {order.paidAt && ` · kifizetve: ${formatDate(order.paidAt)}`}
+          </span>
+        </p>
+      )}
+
+      {may && awaiting && !open && (
+        <Button className={accentButton} disabled={busy} onClick={() => void paid()}>
+          {busy ? "Küldés…" : "Megérkezett a fizetés"}
+        </Button>
+      )}
+      {may && canOffer(order) && !open && (
+        <Button
+          variant={awaiting ? "outline" : "default"}
+          className={awaiting ? undefined : accentButton}
+          disabled={busy}
+          onClick={() => setOpen(true)}
+        >
+          {awaiting ? "Elfogadó levél újra, más adatokkal" : "Rendelés elfogadása"}
+        </Button>
+      )}
+
+      {open && (
+        <form onSubmit={offer} className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="offer-price">Végleges ár (Ft)</Label>
+            <Input
+              id="offer-price"
+              name="price"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              step={1}
+              required
+              autoFocus
+              defaultValue={order.finalPrice ?? order.price?.total ?? ""}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="offer-days">Hány munkanap a fizetés után?</Label>
+            <Input
+              id="offer-days"
+              name="days"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={90}
+              step={1}
+              required
+              defaultValue={order.workDays ?? 3}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="offer-note">Személyes üzenet (nem kötelező)</Label>
+            <Textarea id="offer-note" name="note" maxLength={2000} />
+          </div>
+          <p className="text-muted-foreground text-xs">
+            A levél ide megy: {order.email}. Benne lesz az ár, a határidő és az utaláshoz szükséges
+            adatok.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" className={accentButton} disabled={busy}>
+              {busy ? "Küldés…" : "Elfogadom, mehet a levél"}
+            </Button>
+            <Button type="button" variant="ghost" disabled={busy} onClick={() => setOpen(false)}>
+              Mégse
+            </Button>
+          </div>
+        </form>
+      )}
+
+      {unsent && order.status === "paid" && (
+        <div role="alert" className="flex flex-col gap-2 text-sm">
+          <p className="text-destructive">
+            A fizetést elmentettük, de a visszaigazoló levél nem ment el.
+          </p>
+          <Button variant="outline" disabled={busy} onClick={() => void paid()}>
+            Levél újraküldése
+          </Button>
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="text-destructive text-sm">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}

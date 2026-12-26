@@ -8,7 +8,10 @@ import { accentButton, CrmPage } from "@/components/crm/Page";
 import { formatDate, formatDateTime, formatMoney } from "@/src/crm/i18n";
 import { useCan } from "@/src/crm/permissions";
 import { getApiClient } from "@/src/crm/remote";
+import { MerengoPayment } from "./MerengoPayment";
 import {
+  billingLines,
+  canSetStatus,
   filesExpireAt,
   priceText,
   STATUSES,
@@ -19,7 +22,7 @@ import {
 
 /** A szokásos következő lépés egy gombbal. */
 const NEXT: Partial<Record<OrderStatus, { status: OrderStatus; label: string }>> = {
-  new: { status: "in_progress", label: "Rendelés elfogadása" },
+  paid: { status: "in_progress", label: "Elkezdem" },
   in_progress: { status: "delivered", label: "Átadtam" },
 };
 
@@ -27,9 +30,12 @@ const NEXT: Partial<Record<OrderStatus, { status: OrderStatus; label: string }>>
 export function MerengoOrderPage({
   order,
   onStatus,
+  onChanged,
 }: {
   order: MerengoOrder;
   onStatus: (status: OrderStatus) => void;
+  /** A szerver módosította: friss adat kell. */
+  onChanged: () => Promise<void>;
 }) {
   const canEdit = useCan("edit");
   const [error, setError] = useState(false);
@@ -48,7 +54,7 @@ export function MerengoOrderPage({
       <div className="-mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
         <BackToOrders />
         <p className="text-muted-foreground">
-          {order.occasion}
+          {order.number} · {order.occasion}
           {order.submittedAt && ` · beérkezett: ${formatDateTime(order.submittedAt)}`}
         </p>
       </div>
@@ -64,11 +70,13 @@ export function MerengoOrderPage({
                   disabled={!canEdit}
                   onChange={(e) => onStatus(e.target.value as OrderStatus)}
                 >
-                  {Object.entries(STATUSES).map(([id, { label }]) => (
-                    <option key={id} value={id}>
-                      {label}
-                    </option>
-                  ))}
+                  {Object.entries(STATUSES)
+                    .filter(([id]) => canSetStatus(order, id as OrderStatus))
+                    .map(([id, { label }]) => (
+                      <option key={id} value={id}>
+                        {label}
+                      </option>
+                    ))}
                 </NativeSelect>
               </div>
               {canEdit && next && (
@@ -86,6 +94,8 @@ export function MerengoOrderPage({
             </p>
           </div>
 
+          <MerengoPayment order={order} canEdit={canEdit} onChanged={onChanged} />
+
           {order.price && (
             <dl aria-label="Ár" className="flex flex-col gap-1.5 text-sm">
               {order.price.lines.map(({ name, amount }) => (
@@ -100,7 +110,7 @@ export function MerengoOrderPage({
               </div>
               {order.price.atLeast && (
                 <p className="text-muted-foreground text-xs">
-                  Az egyedi fő helyszín pontos árát elfogadás előtt írd meg a vevőnek.
+                  Az egyedi fő helyszín pontos árát az elfogadáskor add meg.
                 </p>
               )}
             </dl>
@@ -129,6 +139,17 @@ export function MerengoOrderPage({
                   {order.phone}
                 </a>
               )}
+            </Fact>
+            <Fact label="Számlázási adatok">
+              {order.billing && (
+                <span className="whitespace-pre-line select-all">
+                  {billingLines(order).join("\n")}
+                </span>
+              )}
+            </Fact>
+            <Fact label="Fizetés módja">{order.payment}</Fact>
+            <Fact label="Azonnal kezdhetjük">
+              {order.earlyStart ? "Igen" : "Nem kérte, 14 nap után"}
             </Fact>
             <Fact label="Mikorra kell">{order.neededBy && formatDate(order.neededBy)}</Fact>
             <Fact label="Kinek szól">{order.recipient}</Fact>

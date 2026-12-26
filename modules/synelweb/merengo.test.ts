@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { byUrgency, filesExpireAt, withStatus, type MerengoOrder } from "./merengo";
+import {
+  billingLines,
+  byUrgency,
+  canOffer,
+  canSetStatus,
+  filesExpireAt,
+  withStatus,
+  type MerengoOrder,
+} from "./merengo";
 
 const order = (id: string, patch: Partial<MerengoOrder> = {}): MerengoOrder => ({
   id,
@@ -20,6 +28,14 @@ const order = (id: string, patch: Partial<MerengoOrder> = {}): MerengoOrder => (
   figures: [],
   extras: [],
   price: null,
+  number: "M-1012",
+  billing: null,
+  payment: "",
+  earlyStart: false,
+  finalPrice: null,
+  workDays: null,
+  offeredAt: null,
+  paidAt: null,
   letter: "",
   card: "",
   reference: false,
@@ -41,6 +57,35 @@ describe("Merengő-rendelések", () => {
       order("sürgős", { neededBy: "2027-02-01" }),
     ];
     expect(orders.sort(byUrgency).map((o) => o.id)).toEqual(["sürgős", "később", "ráér", "lezart"]);
+  });
+
+  it("ami levéllel jár, azt kézzel nem lehet átugrani", () => {
+    expect(canSetStatus(order("a"), "awaiting")).toBe(false);
+    expect(canSetStatus(order("a"), "in_progress")).toBe(true);
+    const offered = order("b", { status: "in_progress", offeredAt: "2027-01-11T10:00:00Z" });
+    expect(canSetStatus(offered, "awaiting")).toBe(true);
+    expect(canSetStatus(offered, "paid")).toBe(false);
+    expect(canOffer(offered)).toBe(true);
+    expect(canOffer({ ...offered, paidAt: "2027-01-12T10:00:00Z" })).toBe(false);
+    expect(canOffer(order("c", { status: "cancelled" }))).toBe(false);
+  });
+
+  it("a számlázási adatok sorai", () => {
+    const billing = {
+      name: "Teszt Kft.",
+      taxNumber: "12345678-1-08",
+      country: "Ausztria",
+      zip: "1010",
+      city: "Bécs",
+      address: "Ring 1.",
+    };
+    expect(billingLines(order("a"))).toEqual([]);
+    expect(billingLines(order("a", { billing }))).toEqual([
+      "Teszt Kft.",
+      "1010 Bécs, Ring 1.",
+      "Ausztria",
+      "Adószám: 12345678-1-08",
+    ]);
   });
 
   it("átadáskor indul a fájlok törlési ideje, visszaállításkor megszűnik", () => {
