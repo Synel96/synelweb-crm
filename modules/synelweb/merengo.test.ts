@@ -5,6 +5,7 @@ import {
   canOffer,
   canSetStatus,
   filesExpireAt,
+  needsInvoice,
   withStatus,
   type MerengoOrder,
 } from "./merengo";
@@ -36,6 +37,7 @@ const order = (id: string, patch: Partial<MerengoOrder> = {}): MerengoOrder => (
   workDays: null,
   offeredAt: null,
   paidAt: null,
+  invoicedAt: null,
   letter: "",
   card: "",
   reference: false,
@@ -68,6 +70,15 @@ describe("Merengő-rendelések", () => {
     expect(canOffer(offered)).toBe(true);
     expect(canOffer({ ...offered, paidAt: "2027-01-12T10:00:00Z" })).toBe(false);
     expect(canOffer(order("c", { status: "cancelled" }))).toBe(false);
+  });
+
+  it("fizetés után számlát kell küldeni, amíg be nem jelöljük", () => {
+    expect(needsInvoice(order("a"))).toBe(false);
+    const paid = order("b", { status: "paid", paidAt: "2027-01-12T10:00:00Z" });
+    expect(needsInvoice(paid)).toBe(true);
+    expect(needsInvoice({ ...paid, status: "in_progress" })).toBe(true);
+    expect(needsInvoice({ ...paid, status: "delivered" })).toBe(true);
+    expect(needsInvoice({ ...paid, invoicedAt: "2027-01-13T10:00:00Z" })).toBe(false);
   });
 
   it("a számlázási adatok sorai", () => {

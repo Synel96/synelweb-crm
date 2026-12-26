@@ -78,6 +78,8 @@ export type MerengoOrder = {
   workDays: number | null;
   offeredAt: string | null;
   paidAt: string | null;
+  /** Mikor jelöltük be, hogy elment a számla. */
+  invoicedAt: string | null;
   letter: string;
   /** A választott QR-kártya neve. */
   card: string;
@@ -118,6 +120,9 @@ export const canSetStatus = (order: MerengoOrder, status: OrderStatus) =>
 
 /** Elfogadó levél: amíg nincs kifizetve vagy lezárva. */
 export const canOffer = (order: MerengoOrder) => isOpen(order) && !order.paidAt;
+
+/** Kifizették, de a számlát még nem küldtük el; az állapottól független, hogy munka közben se vesszen el. */
+export const needsInvoice = (order: MerengoOrder) => Boolean(order.paidAt) && !order.invoicedAt;
 
 /** Egy sorban vagy több sorban, ahogy a számlára kell. */
 export function billingLines({ billing }: MerengoOrder): string[] {

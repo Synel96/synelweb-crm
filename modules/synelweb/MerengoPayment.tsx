@@ -4,9 +4,9 @@ import { Input, Label, Textarea } from "@/components/ui/input";
 import { accentButton } from "@/components/crm/Page";
 import { formatDate, formatMoney } from "@/src/crm/i18n";
 import { ApiError, getApiClient } from "@/src/crm/remote";
-import { canOffer, type MerengoOrder } from "./merengo";
+import { billingLines, canOffer, needsInvoice, type MerengoOrder } from "./merengo";
 
-/** Rendelés elfogadása az árral és a határidővel, majd a fizetés beérkezése; mindkettő levéllel jár. */
+/** Rendelés elfogadása az árral és a határidővel, majd a fizetés beérkezése (mindkettő levéllel jár), végül a számla. */
 export function MerengoPayment({
   order,
   canEdit,
@@ -23,12 +23,12 @@ export function MerengoPayment({
   const api = getApiClient();
   const id = order.id.replace("mo-", "");
 
-  const run = async (action: () => Promise<{ sent: boolean }>) => {
+  const run = async (action: () => Promise<{ sent: boolean }>, letter = true) => {
     setBusy(true);
     setError("");
     try {
       const { sent } = await action();
-      setUnsent(!sent);
+      if (letter) setUnsent(!sent);
       setOpen(false);
       await onChanged();
     } catch (err) {
@@ -43,6 +43,7 @@ export function MerengoPayment({
   };
 
   const paid = () => run(() => api!.merengoPaid(id));
+  const invoice = (sent: boolean) => run(() => api!.merengoInvoice(id, sent), false);
   const offer = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -57,7 +58,7 @@ export function MerengoPayment({
 
   const may = canEdit && api !== null;
   const awaiting = order.status === "awaiting";
-  if (!order.offeredAt && !(may && canOffer(order))) return null;
+  if (!order.offeredAt && !order.paidAt && !(may && canOffer(order))) return null;
 
   return (
     <section aria-label="Elfogadás és fizetés" className="flex flex-col gap-3 border-t pt-4">
@@ -135,6 +136,35 @@ export function MerengoPayment({
             </Button>
           </div>
         </form>
+      )}
+
+      {needsInvoice(order) && (
+        <div className="flex flex-col gap-2 rounded-lg border p-3 text-sm">
+          <p className="font-semibold">Számlát kell küldened</p>
+          <p className="whitespace-pre-line select-all">
+            {[...billingLines(order), order.email].join("\n")}
+          </p>
+          {!order.billing && (
+            <p className="text-muted-foreground text-xs">
+              A vevő nem adott meg számlázási adatokat, kérd el tőle e-mailben.
+            </p>
+          )}
+          {may && (
+            <Button className={accentButton} disabled={busy} onClick={() => void invoice(true)}>
+              {busy ? "Mentés…" : "Elküldtem a számlát"}
+            </Button>
+          )}
+        </div>
+      )}
+      {order.invoicedAt && (
+        <p className="text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs">
+          Számla elküldve: {formatDate(order.invoicedAt)}
+          {may && (
+            <Button variant="ghost" size="sm" disabled={busy} onClick={() => void invoice(false)}>
+              Mégsem ment el
+            </Button>
+          )}
+        </p>
       )}
 
       {unsent && order.status === "paid" && (
