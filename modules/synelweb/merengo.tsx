@@ -119,6 +119,10 @@ export const canSetStatus = (order: MerengoOrder, status: OrderStatus) =>
 /** Elfogadó levél: amíg nincs kifizetve vagy lezárva. */
 export const canOffer = (order: MerengoOrder) => isOpen(order) && !order.paidAt;
 
+/** Kifizetett rendelés ajándékának már van jelszava. */
+export const hasGift = ({ status }: MerengoOrder) =>
+  status === "paid" || status === "in_progress" || status === "delivered";
+
 /** Egy sorban vagy több sorban, ahogy a számlára kell. */
 export function billingLines({ billing }: MerengoOrder): string[] {
   if (!billing) return [];

@@ -8,11 +8,13 @@ import { accentButton, CrmPage } from "@/components/crm/Page";
 import { formatDate, formatDateTime, formatMoney } from "@/src/crm/i18n";
 import { useCan } from "@/src/crm/permissions";
 import { getApiClient } from "@/src/crm/remote";
+import { MerengoPassword } from "./MerengoPassword";
 import { MerengoPayment } from "./MerengoPayment";
 import {
   billingLines,
   canSetStatus,
   filesExpireAt,
+  hasGift,
   priceText,
   STATUSES,
   type MerengoOrder,
@@ -95,6 +97,7 @@ export function MerengoOrderPage({
           </div>
 
           <MerengoPayment order={order} canEdit={canEdit} onChanged={onChanged} />
+          {canEdit && hasGift(order) && <MerengoPassword key={order.id} order={order} />}
 
           {order.price && (
             <dl aria-label="Ár" className="flex flex-col gap-1.5 text-sm">

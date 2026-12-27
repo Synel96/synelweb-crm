@@ -5,8 +5,11 @@ import {
   canOffer,
   canSetStatus,
   filesExpireAt,
+  hasGift,
   withStatus,
+  STATUSES,
   type MerengoOrder,
+  type OrderStatus,
 } from "./merengo";
 
 const order = (id: string, patch: Partial<MerengoOrder> = {}): MerengoOrder => ({
@@ -49,6 +52,13 @@ const order = (id: string, patch: Partial<MerengoOrder> = {}): MerengoOrder => (
 });
 
 describe("Merengő-rendelések", () => {
+  it("jelszó csak kifizetett rendeléshez van", () => {
+    const having = (Object.keys(STATUSES) as OrderStatus[]).filter((status) =>
+      hasGift(order("a", { status }))
+    );
+    expect(having).toEqual(["paid", "in_progress", "delivered"]);
+  });
+
   it("elöl a nyitott és sürgős", () => {
     const orders = [
       order("lezart", { status: "delivered", neededBy: "2027-01-01" }),
