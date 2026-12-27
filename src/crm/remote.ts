@@ -447,29 +447,13 @@ export function createApiClient(baseUrl: string, fetchImpl: typeof fetch = (...a
         method: "POST",
         body: { renew },
       }).then((r) => r.password),
-    /** A kész ajándék tartalma, először a rendelésből összerakva. */
+    /** A kész emlék linkje; mentéskor a szerver megnézi, kint van-e már az oldalon. */
     merengoGift: (id: string) => request<MerengoGiftState>(`/crm-api/merengo/orders/${id}/gift/`),
-    merengoSaveGift: (id: string, content: MerengoGiftState["content"]) =>
+    merengoSaveGift: (id: string, link: string) =>
       request<MerengoGiftState>(`/crm-api/merengo/orders/${id}/gift/`, {
         method: "POST",
-        body: content,
+        body: { link },
       }),
-    /** A rendeléshez készített 3D fájl: aláírás, feltöltés, majd a szerver ellenőrzi, megjött-e. */
-    merengoUploadModel: async (id: string, name: string, file: File) => {
-      const files = `/crm-api/merengo/orders/${id}/gift/files/`;
-      const { id: made, upload } = await request<{
-        id: number;
-        upload: { url: string; fields: Record<string, string> };
-      }>(files, { method: "POST", body: { name, size: file.size } });
-      const form = new FormData();
-      for (const [key, value] of Object.entries(upload.fields)) form.append(key, value);
-      form.append("file", file);
-      const sent = await fetchImpl(upload.url, { method: "POST", body: form }).catch(() => null);
-      if (!sent?.ok) throw new ApiError(502, "A feltöltés megszakadt. Próbáld újra!");
-      await request(`${files}${made}/`, { method: "POST" });
-    },
-    merengoRemoveModel: (id: string, file: number) =>
-      request<null>(`/crm-api/merengo/orders/${id}/gift/files/${file}/`, { method: "DELETE" }),
     /** A QR-kártya képe. */
     merengoCard: (id: string) => `${root}/crm-api/merengo/orders/${id}/card/`,
     /** Átadás: a vevő levélben kapja a címet, a jelszót és a kártyát. */
@@ -501,24 +485,13 @@ export function createApiClient(baseUrl: string, fetchImpl: typeof fetch = (...a
   };
 }
 
-/** Ami egy ajándékban van; a szerver a rendelésből tölti ki először. */
+/** A kész emlék; a linkje üres, amíg nem adtuk meg. */
 export type MerengoGiftState = {
-  /** Az oldala a merengo.eu-n. */
+  /** A végén a titkos kulccsal; csak nekünk. */
+  link: string;
+  /** Amit a vevő kap. */
   url: string;
-  content: {
-    scene: string;
-    title: string;
-    names: string[];
-    photos: { file: number; caption: string }[];
-    places: { title: string; place: string }[];
-    letter: string;
-  };
-  saved: boolean;
-  /** Mi hiányzik még az átadáshoz (üres: semmi). */
-  missing: string;
   sentAt: string | null;
-  /** A hozzá készített 3D fájlok. */
-  files: { id: number; name: string; size: number }[];
 };
 
 /**

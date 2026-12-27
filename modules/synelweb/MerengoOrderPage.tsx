@@ -91,10 +91,10 @@ export function MerengoOrderPage({
             </div>
             <p className="text-muted-foreground text-xs">
               {order.filesDeletedAt
-                ? `Az ajándékhoz nem kellő képek és zenék törölve: ${formatDate(order.filesDeletedAt)}`
+                ? `A vevő feltöltött képei és zenéi törölve: ${formatDate(order.filesDeletedAt)}`
                 : expires
-                  ? `Ami nincs az ajándékban, ekkor törlődik: ${formatDate(expires)}`
-                  : `Az „Átadva” vagy a „Lemondva” után ${order.keepDays} nappal törlődnek a képek és a zenék, amik nincsenek az ajándékban.`}
+                  ? `A vevő feltöltött képei és zenéi ekkor törlődnek: ${formatDate(expires)}`
+                  : `Az „Átadva” vagy a „Lemondva” után ${order.keepDays} nappal törlődnek a vevő feltöltött képei és zenéi.`}
             </p>
             {order.onlineUntil && (
               <p className={expiresSoon(order) ? "text-sm" : "text-muted-foreground text-xs"}>
