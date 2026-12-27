@@ -1,4 +1,4 @@
-import { DownloadIcon, ExternalLinkIcon } from "lucide-react";
+import { DownloadIcon, ExternalLinkIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -10,6 +10,7 @@ import {
   GIFT_PLACES,
   GIFT_SCENES,
   MAX_POLAROIDS,
+  modelName,
   readNames,
   SCENES_WITH_NAMES,
   type MerengoOrder,
@@ -67,6 +68,15 @@ export function MerengoGift({
             save={async (content) => {
               setGift(await api.merengoSaveGift(id, content));
               setChanged(false);
+            }}
+          />
+          <Models
+            gift={gift}
+            upload={(name, file) => api.merengoUploadModel(id, name, file)}
+            remove={(file) => api.merengoRemoveModel(id, file)}
+            reload={async () => {
+              const { files } = await api.merengoGift(id);
+              setGift((now) => now && { ...now, files });
             }}
           />
           <Handover
@@ -324,6 +334,102 @@ function SceneSelect({
         />
       )}
     </div>
+  );
+}
+
+/** A csak ehhez a rendeléshez készült 3D fájlok; az oldalon a jelszó mögött maradnak. */
+function Models({
+  gift,
+  upload,
+  remove,
+  reload,
+}: {
+  gift: MerengoGiftState;
+  upload: (name: string, file: File) => Promise<void>;
+  remove: (id: number) => Promise<unknown>;
+  reload: () => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const run = async (action: () => Promise<void>) => {
+    setBusy(true);
+    setError("");
+    try {
+      await action();
+    } catch (err) {
+      setError(messageOf(err));
+    }
+    await reload().catch((err: unknown) => setError(messageOf(err)));
+    setBusy(false);
+  };
+  const send = (files: File[]) => {
+    const wrong = files.find((file) => !modelName(file.name));
+    if (wrong) {
+      setError(
+        `${wrong.name}: a név csak ékezet nélküli kisbetű, szám és kötőjel lehet, a vége .glb.`
+      );
+      return;
+    }
+    void run(async () => {
+      for (const file of files) await upload(modelName(file.name)!, file);
+    });
+  };
+
+  return (
+    <section aria-label="3D fájlok" className="flex flex-col gap-3 border-t pt-6">
+      <h3 className="font-semibold">3D fájlok</h3>
+      <p className="text-muted-foreground max-w-[65ch] text-sm">
+        A csak ehhez a rendeléshez készült alakok (.glb, darabja legfeljebb 10 MB). Az ajándék
+        oldalán csak a jelszó után töltődnek be. Azonos néven feltöltve lecseréli a régit.
+      </p>
+      {gift.files.length > 0 && (
+        <ul className="flex flex-col gap-1">
+          {gift.files.map(({ id, name, size }) => (
+            <li key={id} className="flex items-center justify-between gap-3">
+              <span className="min-w-0 break-words">
+                {name}.glb{" "}
+                <span className="text-muted-foreground text-sm">
+                  {(size / 1024 / 1024).toLocaleString("hu-HU", { maximumFractionDigits: 1 })} MB
+                </span>
+              </span>
+              <Button
+                variant="ghost"
+                size="icon"
+                disabled={busy}
+                aria-label={`Törlés: ${name}.glb`}
+                onClick={() => {
+                  if (window.confirm(`Törlöd ezt: ${name}.glb? Az ajándékból azonnal eltűnik.`))
+                    void run(async () => void (await remove(id)));
+                }}
+              >
+                <Trash2Icon />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="gift-models">{busy ? "Dolgozunk rajta…" : "Fájl hozzáadása"}</Label>
+        <Input
+          id="gift-models"
+          type="file"
+          accept=".glb"
+          multiple
+          disabled={busy}
+          onChange={(event) => {
+            const files = [...(event.target.files ?? [])];
+            event.target.value = "";
+            if (files.length) send(files);
+          }}
+        />
+      </div>
+      {error && (
+        <p role="alert" className="text-destructive text-sm">
+          {error}
+        </p>
+      )}
+    </section>
   );
 }
 

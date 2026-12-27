@@ -9,6 +9,7 @@ import {
   filesExpireAt,
   hasGift,
   needsInvoice,
+  modelName,
   readNames,
   withStatus,
   STATUSES,
@@ -143,4 +144,10 @@ it("az ajándék neveit vesszővel elválasztva olvassa", () => {
   expect(readNames(" Anna, Bence ,, Bodri")).toEqual(["Anna", "Bence", "Bodri"]);
   expect(readNames("a,b,c,d,e,f")).toHaveLength(5);
   expect(readNames("")).toEqual([]);
+});
+
+it("a 3D fájl neve csak ékezet nélküli kisbetű lehet, .glb végződéssel", () => {
+  expect(modelName("anna-2.glb")).toBe("anna-2");
+  for (const wrong of ["Anna.glb", "győző.glb", "anna.gltf", ".glb", "a b.glb"])
+    expect(modelName(wrong)).toBeNull();
 });

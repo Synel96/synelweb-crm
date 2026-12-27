@@ -157,6 +157,10 @@ export const SCENES_WITH_NAMES: Record<string, string | undefined> = {
   kandallo: "Nevek a zoknikon, vesszővel (legfeljebb 5)",
 };
 
+/** A feltöltött 3D fájl neve a kiterjesztés nélkül, ha jó (különben null). */
+export const modelName = (file: string) =>
+  /^([a-z0-9][a-z0-9-]{0,39})\.glb$/.exec(file)?.[1] ?? null;
+
 export const readNames = (text: string) =>
   text
     .split(",")
