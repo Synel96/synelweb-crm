@@ -13,6 +13,7 @@ import { MerengoPayment } from "./MerengoPayment";
 import {
   billingLines,
   canSetStatus,
+  expiresSoon,
   filesExpireAt,
   hasGift,
   priceText,
@@ -94,6 +95,14 @@ export function MerengoOrderPage({
                   ? `A képek és a zenék ekkor törlődnek: ${formatDate(expires)}`
                   : `Az „Átadva” vagy a „Lemondva” után ${order.keepDays} nappal a képek és a zenék törlődnek.`}
             </p>
+            {order.onlineUntil && (
+              <p className={expiresSoon(order) ? "text-sm" : "text-muted-foreground text-xs"}>
+                Az emlék eddig érhető el: {formatDate(order.onlineUntil)}.{" "}
+                {order.expiryWarnedAt
+                  ? `A vevőnek megírtuk: ${formatDate(order.expiryWarnedAt)}`
+                  : "Lejárat előtt 45 nappal a vevő levelet kap."}
+              </p>
+            )}
           </div>
 
           <MerengoPayment order={order} canEdit={canEdit} onChanged={onChanged} />

@@ -4,6 +4,7 @@ import {
   byUrgency,
   canOffer,
   canSetStatus,
+  expiresSoon,
   filesExpireAt,
   hasGift,
   needsInvoice,
@@ -47,6 +48,8 @@ const order = (id: string, patch: Partial<MerengoOrder> = {}): MerengoOrder => (
   submittedAt: "2027-01-10T10:00:00Z",
   finishedAt: null,
   filesDeletedAt: null,
+  onlineUntil: null,
+  expiryWarnedAt: null,
   keepDays: 30,
   dealId: null,
   files: [],
@@ -54,6 +57,13 @@ const order = (id: string, patch: Partial<MerengoOrder> = {}): MerengoOrder => (
 });
 
 describe("Merengő-rendelések", () => {
+  it("szól, ha hamarosan lejár", () => {
+    const now = new Date("2029-01-01T00:00:00Z");
+    const until = (onlineUntil: string | null) => expiresSoon(order("a", { onlineUntil }), now);
+    expect([until(null), until("2029-02-16T00:00:00Z")]).toEqual([false, false]);
+    expect([until("2029-02-15T00:00:00Z"), until("2028-12-30T00:00:00Z")]).toEqual([true, true]);
+  });
+
   it("jelszó csak kifizetett rendeléshez van", () => {
     const having = (Object.keys(STATUSES) as OrderStatus[]).filter((status) =>
       hasGift(order("a", { status }))
