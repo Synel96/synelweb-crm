@@ -97,7 +97,7 @@ export function MerengoOrderPage({
             </p>
             {order.onlineUntil && (
               <p className={expiresSoon(order) ? "text-sm" : "text-muted-foreground text-xs"}>
-                Az emlék eddig érhető el: {formatDate(order.onlineUntil)}.{" "}
+                Az emlék eddig érhető el: {formatDate(order.onlineUntil)}{" "}
                 {order.expiryWarnedAt
                   ? `A vevőnek megírtuk: ${formatDate(order.expiryWarnedAt)}`
                   : "Lejárat előtt 45 nappal a vevő levelet kap."}
