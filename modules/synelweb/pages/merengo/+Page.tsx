@@ -13,6 +13,7 @@ import {
   byUrgency,
   isOpen,
   MERENGO_ID,
+  needsInvoice,
   orderPrice,
   STATUSES,
   withStatus,
@@ -35,7 +36,12 @@ const columns: Column<MerengoOrder>[] = [
   {
     key: "status",
     header: "Állapot",
-    cell: (o) => <Badge variant={STATUSES[o.status].badge}>{STATUSES[o.status].label}</Badge>,
+    cell: (o) => (
+      <span className="flex flex-wrap gap-1">
+        <Badge variant={STATUSES[o.status].badge}>{STATUSES[o.status].label}</Badge>
+        {needsInvoice(o) && <Badge variant="warning">Számla kell</Badge>}
+      </span>
+    ),
   },
   {
     key: "price",
@@ -56,10 +62,14 @@ export default function Page() {
   // /merengo?id=… egy rendelés oldala (így az értesítések is ide nyílnak).
   const { id } = usePageContext().urlParsed.search;
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<"" | "open" | OrderStatus>("");
+  const [filter, setFilter] = useState<"" | "open" | "invoice" | OrderStatus>("");
   const orders = (data.addons[MERENGO_ID] as MerengoData | undefined)?.orders ?? [];
   const rows = orders
-    .filter((o) => !filter || (filter === "open" ? isOpen(o) : o.status === filter))
+    .filter((o) => {
+      if (!filter) return true;
+      if (filter === "open") return isOpen(o);
+      return filter === "invoice" ? needsInvoice(o) : o.status === filter;
+    })
     .filter((o) => matchesQuery(query, o.name, o.email, o.recipient, o.occasion))
     .sort(byUrgency);
 
@@ -108,6 +118,7 @@ export default function Page() {
         >
           <option value="">Minden állapot</option>
           <option value="open">Nyitott</option>
+          <option value="invoice">Számlát kell küldeni</option>
           {Object.entries(STATUSES).map(([status, { label }]) => (
             <option key={status} value={status}>
               {label}

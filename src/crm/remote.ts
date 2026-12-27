@@ -447,6 +447,12 @@ export function createApiClient(baseUrl: string, fetchImpl: typeof fetch = (...a
         method: "POST",
         body: { renew },
       }).then((r) => r.password),
+    /** Elküldtük a számlát (false: mégsem). */
+    merengoInvoice: (id: string, sent: boolean) =>
+      request<{ sent: boolean }>(`/crm-api/merengo/orders/${id}/invoice/`, {
+        method: "POST",
+        body: { sent },
+      }),
     /** Rövid ideig érvényes link az eredeti fájlhoz. */
     merengoFileUrl: (id: number) =>
       request<{ url: string }>(`/crm-api/merengo/files/${id}/link/`, { method: "POST" }).then(
