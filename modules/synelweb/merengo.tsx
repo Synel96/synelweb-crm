@@ -129,6 +129,41 @@ export const canOffer = (order: MerengoOrder) => isOpen(order) && !order.paidAt;
 export const hasGift = ({ status }: MerengoOrder) =>
   status === "paid" || status === "in_progress" || status === "delivered";
 
+/** Ennyi kép fér a fő helyszínre, a szerveren is. */
+export const MAX_POLAROIDS = 10;
+
+/** A merengo.eu kész 3D jelenetei: a fő helyszínek és a további helyszínek. */
+export const GIFT_SCENES = {
+  rozsakert: "Rózsakert",
+  valentin: "Cseresznyefa",
+  evfordulo: "Virágos pavilon",
+  szuletesnap: "Születésnapi torta",
+  anyaknapja: "Buborékos rét",
+  nevnap: "Virágos szekér névvel",
+  kandallo: "Kandalló zoknikkal",
+  karacsony: "Havas karácsonyfa",
+};
+export const GIFT_PLACES = {
+  beach: "Tengerpart",
+  dinner: "Vacsora",
+  balloon: "Hőlégballon",
+  ferris: "Óriáskerék",
+  bench: "Pad a tónál",
+};
+
+/** Ahol nevek is szerepelnek, és mit kérünk hozzá. */
+export const SCENES_WITH_NAMES: Record<string, string | undefined> = {
+  nevnap: "Név virágokból",
+  kandallo: "Nevek a zoknikon, vesszővel (legfeljebb 5)",
+};
+
+export const readNames = (text: string) =>
+  text
+    .split(",")
+    .map((name) => name.trim().slice(0, 20))
+    .filter(Boolean)
+    .slice(0, 5);
+
 /** Kifizették, de a számlát még nem küldtük el; az állapottól független, hogy munka közben se vesszen el. */
 export const needsInvoice = (order: MerengoOrder) => Boolean(order.paidAt) && !order.invoicedAt;
 

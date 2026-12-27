@@ -9,6 +9,7 @@ import { formatDate, formatDateTime, formatMoney } from "@/src/crm/i18n";
 import { useCan } from "@/src/crm/permissions";
 import { getApiClient } from "@/src/crm/remote";
 import { MerengoExtension } from "./MerengoExtension";
+import { MerengoGift } from "./MerengoGift";
 import { MerengoPassword } from "./MerengoPassword";
 import { MerengoPayment } from "./MerengoPayment";
 import {
@@ -27,7 +28,6 @@ import {
 /** A szokásos következő lépés egy gombbal. */
 const NEXT: Partial<Record<OrderStatus, { status: OrderStatus; label: string }>> = {
   paid: { status: "in_progress", label: "Elkezdem" },
-  in_progress: { status: "delivered", label: "Átadtam" },
 };
 
 /** Egy rendelés teljes oldala: balra, amiből készül, jobbra az állapota és az adatai. */
@@ -91,10 +91,10 @@ export function MerengoOrderPage({
             </div>
             <p className="text-muted-foreground text-xs">
               {order.filesDeletedAt
-                ? `A képek és a zenék törölve: ${formatDate(order.filesDeletedAt)}`
+                ? `Az ajándékhoz nem kellő képek és zenék törölve: ${formatDate(order.filesDeletedAt)}`
                 : expires
-                  ? `A képek és a zenék ekkor törlődnek: ${formatDate(expires)}`
-                  : `Az „Átadva” vagy a „Lemondva” után ${order.keepDays} nappal a képek és a zenék törlődnek.`}
+                  ? `Ami nincs az ajándékban, ekkor törlődik: ${formatDate(expires)}`
+                  : `Az „Átadva” vagy a „Lemondva” után ${order.keepDays} nappal törlődnek a képek és a zenék, amik nincsenek az ajándékban.`}
             </p>
             {order.onlineUntil && (
               <p className={expiresSoon(order) ? "text-sm" : "text-muted-foreground text-xs"}>
@@ -186,6 +186,10 @@ export function MerengoOrderPage({
             <p role="alert" className="text-destructive">
               A fájlt nem sikerült megnyitni. Próbáld újra!
             </p>
+          )}
+
+          {canEdit && hasGift(order) && (
+            <MerengoGift key={order.id} order={order} onChanged={onChanged} />
           )}
 
           <Part title={`Fő helyszín: ${order.scene}`}>

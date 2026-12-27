@@ -447,6 +447,21 @@ export function createApiClient(baseUrl: string, fetchImpl: typeof fetch = (...a
         method: "POST",
         body: { renew },
       }).then((r) => r.password),
+    /** A kész ajándék tartalma, először a rendelésből összerakva. */
+    merengoGift: (id: string) => request<MerengoGiftState>(`/crm-api/merengo/orders/${id}/gift/`),
+    merengoSaveGift: (id: string, content: MerengoGiftState["content"]) =>
+      request<MerengoGiftState>(`/crm-api/merengo/orders/${id}/gift/`, {
+        method: "POST",
+        body: content,
+      }),
+    /** A QR-kártya képe. */
+    merengoCard: (id: string) => `${root}/crm-api/merengo/orders/${id}/card/`,
+    /** Átadás: a vevő levélben kapja a címet, a jelszót és a kártyát. */
+    merengoDeliver: (id: string, note: string) =>
+      request<{ sent: boolean }>(`/crm-api/merengo/orders/${id}/deliver/`, {
+        method: "POST",
+        body: { note },
+      }),
     /** Tovább marad elérhető az emlék; `until`: a most látott lejárat, hogy ne hosszabbítsunk kétszer. */
     merengoExtend: (
       id: string,
@@ -469,6 +484,24 @@ export function createApiClient(baseUrl: string, fetchImpl: typeof fetch = (...a
       ),
   };
 }
+
+/** Ami egy ajándékban van; a szerver a rendelésből tölti ki először. */
+export type MerengoGiftState = {
+  /** Az oldala a merengo.eu-n. */
+  url: string;
+  content: {
+    scene: string;
+    title: string;
+    names: string[];
+    photos: { file: number; caption: string }[];
+    places: { title: string; place: string }[];
+    letter: string;
+  };
+  saved: boolean;
+  /** Mi hiányzik még az átadáshoz (üres: semmi). */
+  missing: string;
+  sentAt: string | null;
+};
 
 /**
  * A backend aláírása egy Cloudinary-feltöltéshez. A `params` minden mezőjét

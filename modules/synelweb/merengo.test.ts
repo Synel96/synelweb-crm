@@ -9,6 +9,7 @@ import {
   filesExpireAt,
   hasGift,
   needsInvoice,
+  readNames,
   withStatus,
   STATUSES,
   type MerengoOrder,
@@ -136,4 +137,10 @@ describe("Merengő-rendelések", () => {
     );
     expect(filesExpireAt(withStatus(delivered, "in_progress", now))).toBeNull();
   });
+});
+
+it("az ajándék neveit vesszővel elválasztva olvassa", () => {
+  expect(readNames(" Anna, Bence ,, Bodri")).toEqual(["Anna", "Bence", "Bodri"]);
+  expect(readNames("a,b,c,d,e,f")).toHaveLength(5);
+  expect(readNames("")).toEqual([]);
 });
