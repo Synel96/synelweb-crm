@@ -87,7 +87,7 @@ export type MerengoOrder = {
   submittedAt: string | null;
   finishedAt: string | null;
   filesDeletedAt: string | null;
-  /** Eddig érhető el biztosan az átadott emlék (2 év). */
+  /** Eddig érhető el biztosan az átadott emlék (2 év, vagy ameddig meghosszabbítottuk). */
   onlineUntil: string | null;
   /** Mikor írtuk meg a vevőnek, hogy lejár. */
   expiryWarnedAt: string | null;
@@ -135,6 +135,13 @@ export const needsInvoice = (order: MerengoOrder) => Boolean(order.paidAt) && !o
 /** Az utolsó 45 napban, amikor a szerver már szól a vevőnek is. */
 export const expiresSoon = ({ onlineUntil }: MerengoOrder, now = new Date()) =>
   Boolean(onlineUntil) && Date.parse(onlineUntil!) - now.getTime() <= 45 * 24 * 60 * 60 * 1000;
+
+/** A mostani lejárattól, vagy ha az elmúlt, mától számítva; ahogy a szerveren is. */
+export function extendedUntil(until: string, years: number, now = new Date()): string {
+  const date = new Date(Math.max(Date.parse(until), now.getTime()));
+  date.setUTCFullYear(date.getUTCFullYear() + years);
+  return date.toISOString();
+}
 
 /** Egy sorban vagy több sorban, ahogy a számlára kell. */
 export function billingLines({ billing }: MerengoOrder): string[] {

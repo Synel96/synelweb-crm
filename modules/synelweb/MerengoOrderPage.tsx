@@ -8,6 +8,7 @@ import { accentButton, CrmPage } from "@/components/crm/Page";
 import { formatDate, formatDateTime, formatMoney } from "@/src/crm/i18n";
 import { useCan } from "@/src/crm/permissions";
 import { getApiClient } from "@/src/crm/remote";
+import { MerengoExtension } from "./MerengoExtension";
 import { MerengoPassword } from "./MerengoPassword";
 import { MerengoPayment } from "./MerengoPayment";
 import {
@@ -103,6 +104,7 @@ export function MerengoOrderPage({
                   : "Lejárat előtt 45 nappal a vevő levelet kap."}
               </p>
             )}
+            {canEdit && <MerengoExtension order={order} onChanged={onChanged} />}
           </div>
 
           <MerengoPayment order={order} canEdit={canEdit} onChanged={onChanged} />

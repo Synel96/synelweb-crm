@@ -447,6 +447,15 @@ export function createApiClient(baseUrl: string, fetchImpl: typeof fetch = (...a
         method: "POST",
         body: { renew },
       }).then((r) => r.password),
+    /** Tovább marad elérhető az emlék; `until`: a most látott lejárat, hogy ne hosszabbítsunk kétszer. */
+    merengoExtend: (
+      id: string,
+      extension: { years: number; price: number; note: string; until: string }
+    ) =>
+      request<{ sent: boolean }>(`/crm-api/merengo/orders/${id}/extension/`, {
+        method: "POST",
+        body: extension,
+      }),
     /** Elküldtük a számlát (false: mégsem). */
     merengoInvoice: (id: string, sent: boolean) =>
       request<{ sent: boolean }>(`/crm-api/merengo/orders/${id}/invoice/`, {
