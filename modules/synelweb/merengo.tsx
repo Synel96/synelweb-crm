@@ -136,6 +136,9 @@ export const needsInvoice = (order: MerengoOrder) => Boolean(order.paidAt) && !o
 export const expiresSoon = ({ onlineUntil }: MerengoOrder, now = new Date()) =>
   Boolean(onlineUntil) && Date.parse(onlineUntil!) - now.getTime() <= 45 * 24 * 60 * 60 * 1000;
 
+/** Egy év hosszabbítás ára; a merengo.eu és a lejárati levél is ezt írja. */
+export const EXTENSION_PER_YEAR = 2_500;
+
 /** A mostani lejárattól, vagy ha az elmúlt, mától számítva; ahogy a szerveren is. */
 export function extendedUntil(until: string, years: number, now = new Date()): string {
   const date = new Date(Math.max(Date.parse(until), now.getTime()));

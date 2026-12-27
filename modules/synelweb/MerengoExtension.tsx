@@ -4,7 +4,7 @@ import { Input, Label, NativeSelect, Textarea } from "@/components/ui/input";
 import { accentButton } from "@/components/crm/Page";
 import { formatDate } from "@/src/crm/i18n";
 import { ApiError, getApiClient } from "@/src/crm/remote";
-import { extendedUntil, type MerengoOrder } from "./merengo";
+import { EXTENSION_PER_YEAR, extendedUntil, type MerengoOrder } from "./merengo";
 
 /** Az átadott emlék meghosszabbítása, miután a díját megbeszéltük és megérkezett. */
 export function MerengoExtension({
@@ -70,6 +70,7 @@ export function MerengoExtension({
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="extension-price">Mennyit fizetett érte? (Ft)</Label>
             <Input
+              key={years}
               id="extension-price"
               name="price"
               type="number"
@@ -77,6 +78,7 @@ export function MerengoExtension({
               min={0}
               step={1}
               required
+              defaultValue={years * EXTENSION_PER_YEAR}
             />
             <p className="text-muted-foreground text-xs">
               Ingyenesnél 0. A levélben nem szerepel, az üzlethez jegyezzük fel.
