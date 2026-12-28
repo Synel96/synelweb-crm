@@ -90,6 +90,10 @@ export default function Page() {
         order={order}
         onStatus={(status) => setStatus(id, status)}
         onChanged={() => store.refresh()}
+        onDeleted={async () => {
+          await navigate("/merengo");
+          await store.refresh();
+        }}
       />
     ) : (
       <CrmPage title="Merengő">

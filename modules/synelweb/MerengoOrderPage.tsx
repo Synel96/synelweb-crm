@@ -8,6 +8,7 @@ import { accentButton, CrmPage } from "@/components/crm/Page";
 import { formatDate, formatDateTime, formatMoney } from "@/src/crm/i18n";
 import { useCan } from "@/src/crm/permissions";
 import { getApiClient } from "@/src/crm/remote";
+import { MerengoDelete } from "./MerengoDelete";
 import { MerengoExtension } from "./MerengoExtension";
 import { MerengoPassword } from "./MerengoPassword";
 import { MerengoPayment } from "./MerengoPayment";
@@ -35,13 +36,16 @@ export function MerengoOrderPage({
   order,
   onStatus,
   onChanged,
+  onDeleted,
 }: {
   order: MerengoOrder;
   onStatus: (status: OrderStatus) => void;
   /** A szerver módosította: friss adat kell. */
   onChanged: () => Promise<void>;
+  onDeleted: () => Promise<void>;
 }) {
   const canEdit = useCan("edit");
+  const canDelete = useCan("delete");
   const [error, setError] = useState(false);
 
   const of = (kind: OrderFile["kind"], key?: "place" | "figure", index?: number) =>
@@ -180,6 +184,7 @@ export function MerengoOrderPage({
               </Fact>
             )}
           </dl>
+          {canDelete && <MerengoDelete order={order} onDeleted={onDeleted} />}
         </Card>
         <div className="flex min-w-0 flex-col gap-6">
           {error && (

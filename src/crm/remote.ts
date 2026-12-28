@@ -456,6 +456,12 @@ export function createApiClient(baseUrl: string, fetchImpl: typeof fetch = (...a
         method: "POST",
         body: extension,
       }),
+    /** Végleges törlés a fájlokkal együtt; ha a levél nem megy el, a rendelés megmarad. */
+    merengoDelete: (id: string, options: { note: string; letter: boolean }) =>
+      request<{ sent: boolean }>(`/crm-api/merengo/orders/${id}/delete/`, {
+        method: "POST",
+        body: options,
+      }),
     /** Elküldtük a számlát (false: mégsem). */
     merengoInvoice: (id: string, sent: boolean) =>
       request<{ sent: boolean }>(`/crm-api/merengo/orders/${id}/invoice/`, {
