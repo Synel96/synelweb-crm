@@ -69,6 +69,8 @@ export type MerengoOrder = {
     city: string;
     address: string;
   } | null;
+  /** Amilyen nyelvű oldalon rendelt; a leveleink is ezen mennek neki. */
+  language: Language;
   /** A fizetés módja, szavakkal. */
   payment: string;
   /** Kérte, hogy a 14 napos elállási idő előtt kezdjük el. */
@@ -96,6 +98,15 @@ export type MerengoOrder = {
   dealId: string | null;
   files: OrderFile[];
 };
+
+export const LANGUAGES = { hu: "magyar", en: "angol", de: "német" } as const;
+export type Language = keyof typeof LANGUAGES;
+
+/** A levélbe írt üzenetet nem fordítjuk le, ezért a vevő nyelvén kell megírni. */
+export const noteLabel = (order: MerengoOrder, label: string) =>
+  order.language === "hu"
+    ? `${label} (nem kötelező)`
+    : `${label} (nem kötelező, ${{ en: "angolul", de: "németül" }[order.language]} írd)`;
 
 export type MerengoData = { orders: MerengoOrder[] };
 

@@ -9,6 +9,7 @@ import {
   filesExpireAt,
   hasGift,
   needsInvoice,
+  noteLabel,
   withStatus,
   STATUSES,
   type MerengoOrder,
@@ -37,6 +38,7 @@ const order = (id: string, patch: Partial<MerengoOrder> = {}): MerengoOrder => (
   number: "M-1012",
   billing: null,
   payment: "",
+  language: "hu",
   earlyStart: false,
   finalPrice: null,
   workDays: null,
@@ -135,5 +137,10 @@ describe("Merengő-rendelések", () => {
       now.toISOString()
     );
     expect(filesExpireAt(withStatus(delivered, "in_progress", now))).toBeNull();
+  });
+
+  it("szól, ha az üzenetet a vevő nyelvén kell megírni", () => {
+    expect(noteLabel(order("a"), "Üzenet")).toBe("Üzenet (nem kötelező)");
+    expect(noteLabel(order("a", { language: "de" }), "Üzenet")).toContain("németül írd");
   });
 });

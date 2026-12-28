@@ -18,6 +18,7 @@ import {
   expiresSoon,
   filesExpireAt,
   hasGift,
+  LANGUAGES,
   priceText,
   STATUSES,
   type MerengoOrder,
@@ -158,6 +159,7 @@ export function MerengoOrderPage({
                 </a>
               )}
             </Fact>
+            <Fact label="Nyelv">{LANGUAGES[order.language]}</Fact>
             <Fact label="Számlázási adatok">
               {order.billing && (
                 <span className="whitespace-pre-line select-all">

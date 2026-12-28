@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Label, Textarea } from "@/components/ui/input";
 import { formatMoney } from "@/src/crm/i18n";
 import { ApiError, getApiClient } from "@/src/crm/remote";
-import { needsInvoice, type MerengoOrder } from "./merengo";
+import { needsInvoice, noteLabel, type MerengoOrder } from "./merengo";
 
 /** A rendelés végleges törlése a képekkel együtt; a vevő levelet kap róla. */
 export function MerengoDelete({
@@ -60,7 +60,7 @@ export function MerengoDelete({
         </p>
       )}
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="delete-note">Üzenet a vevőnek (nem kötelező)</Label>
+        <Label htmlFor="delete-note">{noteLabel(order, "Üzenet a vevőnek")}</Label>
         <Textarea
           id="delete-note"
           value={note}
