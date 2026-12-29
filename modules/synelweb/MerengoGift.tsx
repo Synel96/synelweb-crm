@@ -44,6 +44,8 @@ export function MerengoGift({
       {gift ? (
         <>
           <LinkForm
+            // Saved, it shows the address in the language of the order.
+            key={gift.link}
             gift={gift}
             save={async (link) => setGift(await api.merengoSaveGift(id, link))}
           />

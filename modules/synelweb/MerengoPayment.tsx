@@ -4,7 +4,7 @@ import { Input, Label, Textarea } from "@/components/ui/input";
 import { accentButton } from "@/components/crm/Page";
 import { formatDate, formatMoney } from "@/src/crm/i18n";
 import { ApiError, getApiClient } from "@/src/crm/remote";
-import { billingLines, canOffer, needsInvoice, type MerengoOrder } from "./merengo";
+import { billingLines, canOffer, needsInvoice, noteLabel, type MerengoOrder } from "./merengo";
 
 /** Rendelés elfogadása az árral és a határidővel, majd a fizetés beérkezése (mindkettő levéllel jár), végül a számla. */
 export function MerengoPayment({
@@ -120,7 +120,7 @@ export function MerengoPayment({
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="offer-note">Személyes üzenet (nem kötelező)</Label>
+            <Label htmlFor="offer-note">{noteLabel(order, "Személyes üzenet")}</Label>
             <Textarea id="offer-note" name="note" maxLength={2000} />
           </div>
           <p className="text-muted-foreground text-xs">

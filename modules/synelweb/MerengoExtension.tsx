@@ -4,7 +4,7 @@ import { Input, Label, NativeSelect, Textarea } from "@/components/ui/input";
 import { accentButton } from "@/components/crm/Page";
 import { formatDate } from "@/src/crm/i18n";
 import { ApiError, getApiClient } from "@/src/crm/remote";
-import { EXTENSION_PER_YEAR, extendedUntil, type MerengoOrder } from "./merengo";
+import { EXTENSION_PER_YEAR, extendedUntil, noteLabel, type MerengoOrder } from "./merengo";
 
 /** Az átadott emlék meghosszabbítása, miután a díját megbeszéltük és megérkezett. */
 export function MerengoExtension({
@@ -85,7 +85,7 @@ export function MerengoExtension({
             </p>
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="extension-note">Személyes üzenet (nem kötelező)</Label>
+            <Label htmlFor="extension-note">{noteLabel(order, "Személyes üzenet")}</Label>
             <Textarea id="extension-note" name="note" maxLength={2000} />
           </div>
           <p className="text-muted-foreground text-xs">
