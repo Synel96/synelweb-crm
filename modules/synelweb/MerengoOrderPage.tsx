@@ -169,7 +169,7 @@ export function MerengoOrderPage({
             </Fact>
             <Fact label="Fizetés módja">{order.payment}</Fact>
             <Fact label="Azonnal kezdhetjük">
-              {order.earlyStart ? "Igen" : "Nem kérte, 14 nap után"}
+              {order.earlyStart ? "Igen" : "Nem kérte (elálláskor teljes összeg jár vissza)"}
             </Fact>
             <Fact label="Mikorra kell">{order.neededBy && formatDate(order.neededBy)}</Fact>
             <Fact label="Kinek szól">{order.recipient}</Fact>
