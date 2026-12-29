@@ -101,6 +101,19 @@ export type MerengoOrder = {
   files: OrderFile[];
 };
 
+/** Hány kép és zene jött, és mekkorák együtt. */
+export function fileSummary(files: OrderFile[]): string {
+  const songs = files.filter(({ kind }) => kind === "audio").length;
+  const megabytes = files.reduce((sum, { size }) => sum + size, 0) / 1024 / 1024;
+  return [
+    files.length > songs && `${files.length - songs} kép`,
+    songs > 0 && `${songs} zene`,
+    `összesen ${megabytes.toLocaleString("hu-HU", { maximumFractionDigits: 1 })} MB`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
 export const LANGUAGES = { hu: "magyar", en: "angol", de: "német" } as const;
 export type Language = keyof typeof LANGUAGES;
 

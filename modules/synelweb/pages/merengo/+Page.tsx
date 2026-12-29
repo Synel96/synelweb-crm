@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input, NativeSelect } from "@/components/ui/input";
 import { formatDate, t } from "@/src/crm/i18n";
 import { matchesQuery } from "@/src/crm/operations";
+import { useCan } from "@/src/crm/permissions";
 import { useCrm } from "@/src/crm/store";
 import {
   byUrgency,
@@ -22,14 +23,29 @@ import {
   type MerengoOrder,
   type OrderStatus,
 } from "../../merengo";
+import { MerengoDelete } from "../../MerengoDelete";
 import { BackToOrders, MerengoOrderPage } from "../../MerengoOrderPage";
 
 const columns: Column<MerengoOrder>[] = [
-  { key: "name", header: "Név", cell: (o) => o.name },
+  {
+    key: "name",
+    header: "Név",
+    cell: (o) => (
+      <>
+        {o.name}
+        {o.neededBy && (
+          <span className="text-muted-foreground block text-xs font-normal md:hidden">
+            {formatDate(o.neededBy)}
+          </span>
+        )}
+      </>
+    ),
+  },
   { key: "occasion", header: "Alkalom", hideOnMobile: true, cell: (o) => o.occasion },
   {
     key: "neededBy",
     header: "Mikorra kell",
+    hideOnMobile: true,
     cell: (o) => (
       <span className="whitespace-nowrap">{o.neededBy ? formatDate(o.neededBy) : "—"}</span>
     ),
@@ -63,6 +79,7 @@ export default function Page() {
   const { data, status: loading, store } = useCrm();
   // /merengo?id=… egy rendelés oldala (így az értesítések is ide nyílnak).
   const { id } = usePageContext().urlParsed.search;
+  const canDelete = useCan("delete");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"" | "open" | "invoice" | "expires" | OrderStatus>("");
   const orders = (data.addons[MERENGO_ID] as MerengoData | undefined)?.orders ?? [];
@@ -136,7 +153,21 @@ export default function Page() {
       </div>
       <DataTable
         rows={rows}
-        columns={columns}
+        columns={
+          canDelete
+            ? [
+                ...columns,
+                {
+                  key: "delete",
+                  header: "Törlés",
+                  className: "w-px text-right",
+                  cell: (o) => (
+                    <MerengoDelete compact order={o} onDeleted={() => store.refresh()} />
+                  ),
+                },
+              ]
+            : columns
+        }
         rowLabel={(o) => o.name}
         filtered={query !== "" || filter !== ""}
         onOpen={(o) => void navigate(recordHref("/merengo", o.id))}

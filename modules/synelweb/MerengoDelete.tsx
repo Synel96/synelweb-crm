@@ -2,96 +2,135 @@ import { Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label, Textarea } from "@/components/ui/input";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { formatMoney } from "@/src/crm/i18n";
 import { ApiError, getApiClient } from "@/src/crm/remote";
 import { needsInvoice, noteLabel, type MerengoOrder } from "./merengo";
 
-/** A rendelés végleges törlése a képekkel együtt; a vevő levelet kap róla. */
+/** A rendelés végleges törlése a képekkel együtt, rákérdezéssel; a vevő kaphat róla levelet. */
 export function MerengoDelete({
   order,
+  compact = false,
   onDeleted,
 }: {
   order: MerengoOrder;
+  /** A listában csak ikon. */
+  compact?: boolean;
   onDeleted: () => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
+  const [letter, setLetter] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [unsent, setUnsent] = useState(false);
   const api = getApiClient();
-  // Az átadott emlék még elérhető, a szerver sem engedi törölni.
-  if (!api || order.status === "delivered") return null;
+  if (!api) return null;
+  // Az átadott emlékről nem megy levél: az azt írná, hogy nem készítjük el.
+  const delivered = order.status === "delivered";
 
-  const remove = async (letter: boolean) => {
+  const remove = async () => {
     setBusy(true);
     setError("");
     try {
-      await api.merengoDelete(order.id.replace("mo-", ""), { note: note.trim(), letter });
+      await api.merengoDelete(order.id.replace("mo-", ""), {
+        note: note.trim(),
+        letter: letter && !delivered,
+        delivered,
+      });
       await onDeleted();
     } catch (err) {
       const known = err instanceof ApiError && err.status >= 400 && !err.message.startsWith("HTTP");
-      setUnsent(known && err.status === 502);
       setError(known ? err.message : "Nem sikerült elérni a szervert. Próbáld újra!");
       setBusy(false);
     }
   };
 
-  if (!open)
-    return (
-      <Button variant="ghost" className="text-destructive self-start" onClick={() => setOpen(true)}>
-        <Trash2Icon aria-hidden />
-        Rendelés törlése
-      </Button>
-    );
-
   return (
-    <section aria-label="Rendelés törlése" className="flex flex-col gap-3 border-t pt-4 text-sm">
-      <p className="font-semibold">Biztosan törlöd? ({order.number})</p>
-      <p>
-        A képek, a zenék és a szövegek is végleg törlődnek, nem lehet visszahozni őket. A hozzá
-        tartozó üzlet megmarad.
-      </p>
-      {order.paidAt && (
-        <p className="text-destructive">
-          Ezt már kifizették{order.finalPrice ? `: ${formatMoney(order.finalPrice)}` : ""}. A pénzt
-          neked kell visszautalnod, a levél azt írja, hogy erről külön írsz.
-          {needsInvoice(order) && " A számlázási adatokat is mentsd el, mert törlődnek."}
-        </p>
-      )}
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="delete-note">{noteLabel(order, "Üzenet a vevőnek")}</Label>
-        <Textarea
-          id="delete-note"
-          value={note}
-          maxLength={2000}
-          onChange={(event) => setNote(event.target.value)}
-        />
-        <p className="text-muted-foreground text-xs">A levél ide megy: {order.email}</p>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="destructive" disabled={busy} onClick={() => void remove(true)}>
-          {busy ? "Törlés…" : "Törlöm, mehet a levél"}
-        </Button>
-        <Button variant="ghost" disabled={busy} onClick={() => setOpen(false)}>
-          Mégse
-        </Button>
-      </div>
-      {error && (
-        <p role="alert" className="text-destructive">
-          {error}
-        </p>
-      )}
-      {unsent && (
-        <Button
-          variant="outline"
-          className="self-start"
-          disabled={busy}
-          onClick={() => void remove(false)}
-        >
-          Törlés levél nélkül
-        </Button>
-      )}
-    </section>
+    <>
+      <Button
+        variant="ghost"
+        size={compact ? "icon" : "default"}
+        className="text-destructive"
+        aria-label={compact ? `Törlés: ${order.number}, ${order.name}` : undefined}
+        onClick={() => setOpen(true)}
+      >
+        <Trash2Icon aria-hidden />
+        {!compact && "Rendelés törlése"}
+      </Button>
+      <Sheet open={open} onOpenChange={(next) => !busy && setOpen(next)}>
+        <SheetContent className="w-full overflow-y-auto p-6">
+          <SheetHeader className="p-0 pr-8">
+            <SheetTitle className="text-lg">Biztosan törlöd?</SheetTitle>
+            <SheetDescription>
+              {order.number} · {order.name}
+            </SheetDescription>
+          </SheetHeader>
+          <p>
+            <strong>Ez nem vonható vissza.</strong> A képek, a zenék és a szövegek is végleg
+            törlődnek. A hozzá tartozó üzlet megmarad.
+          </p>
+          {delivered && (
+            <p className="text-destructive">
+              Ez az emlék már a vevőnél van. A törlés után nála sem nyílik meg többé, és erről nem
+              kap levelet.
+            </p>
+          )}
+          {order.paidAt && (
+            <p className="text-destructive">
+              Ezt már kifizették{order.finalPrice ? `: ${formatMoney(order.finalPrice)}` : ""}. Ha
+              visszajár a pénz, neked kell visszautalnod.
+              {needsInvoice(order) && " A számlázási adatokat is mentsd el, mert törlődnek."}
+            </p>
+          )}
+          {!delivered && (
+            <label className="flex items-start gap-3 py-1">
+              <input
+                type="checkbox"
+                checked={letter}
+                onChange={(event) => setLetter(event.target.checked)}
+                className="mt-0.5 size-5 shrink-0 accent-(--crm-accent)"
+              />
+              <span>
+                A vevő kapjon levelet a törlésről
+                <span className="text-muted-foreground block text-xs break-all">{order.email}</span>
+                <span className="text-muted-foreground block text-xs">
+                  Tesztrendelésnél vedd ki a pipát.
+                </span>
+              </span>
+            </label>
+          )}
+          {!delivered && letter && (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="delete-note">{noteLabel(order, "Üzenet a vevőnek")}</Label>
+              <Textarea
+                id="delete-note"
+                value={note}
+                maxLength={2000}
+                onChange={(event) => setNote(event.target.value)}
+              />
+            </div>
+          )}
+          {error && (
+            <p role="alert" className="text-destructive">
+              {error}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button variant="destructive" disabled={busy} onClick={() => void remove()}>
+              {busy ? "Törlés…" : "Igen, végleg törlöm"}
+            </Button>
+            <Button variant="outline" disabled={busy} onClick={() => setOpen(false)}>
+              Mégse
+            </Button>
+          </div>
+        </SheetContent>
+      </Sheet>
+    </>
   );
 }

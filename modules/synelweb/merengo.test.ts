@@ -6,6 +6,7 @@ import {
   canSetStatus,
   expiresSoon,
   extendedUntil,
+  fileSummary,
   filesExpireAt,
   hasGift,
   needsInvoice,
@@ -72,6 +73,17 @@ describe("Merengő-rendelések", () => {
     const now = new Date("2029-01-01T00:00:00Z");
     expect(extendedUntil("2029-02-14T10:00:00Z", 1, now)).toBe("2030-02-14T10:00:00.000Z");
     expect(extendedUntil("2028-06-01T10:00:00Z", 2, now)).toBe("2031-01-01T00:00:00.000Z");
+  });
+
+  it("összeszámolja a fájlokat", () => {
+    const file = { id: 1, name: "", note: "", place: null, figure: null, size: 1.5 * 1024 * 1024 };
+    expect(fileSummary([{ ...file, kind: "memory" }])).toBe("1 kép, összesen 1,5 MB");
+    expect(
+      fileSummary([
+        { ...file, kind: "place" },
+        { ...file, kind: "audio" },
+      ])
+    ).toBe("1 kép, 1 zene, összesen 3 MB");
   });
 
   it("jelszó csak kifizetett rendeléshez van", () => {

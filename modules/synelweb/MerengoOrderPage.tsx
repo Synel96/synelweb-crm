@@ -11,6 +11,7 @@ import { getApiClient } from "@/src/crm/remote";
 import { MerengoDelete } from "./MerengoDelete";
 import { MerengoExtension } from "./MerengoExtension";
 import { MerengoGift } from "./MerengoGift";
+import { MerengoPackage } from "./MerengoPackage";
 import { MerengoPassword } from "./MerengoPassword";
 import { MerengoPayment } from "./MerengoPayment";
 import {
@@ -66,6 +67,11 @@ export function MerengoOrderPage({
           {order.number} · {order.occasion}
           {order.submittedAt && ` · beérkezett: ${formatDateTime(order.submittedAt)}`}
         </p>
+        {canDelete && (
+          <div className="sm:ml-auto">
+            <MerengoDelete order={order} onDeleted={onDeleted} />
+          </div>
+        )}
       </div>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <Card className="gap-6 lg:sticky lg:top-6 lg:order-last">
@@ -186,7 +192,6 @@ export function MerengoOrderPage({
               </Fact>
             )}
           </dl>
-          {canDelete && <MerengoDelete order={order} onDeleted={onDeleted} />}
         </Card>
         <div className="flex min-w-0 flex-col gap-6">
           {error && (
@@ -198,6 +203,8 @@ export function MerengoOrderPage({
           {canEdit && hasGift(order) && (
             <MerengoGift key={order.id} order={order} onChanged={onChanged} />
           )}
+
+          <MerengoPackage order={order} />
 
           <Part title={`Fő helyszín: ${order.scene}`}>
             <Words label="Felirat">{order.sceneTitle}</Words>

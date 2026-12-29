@@ -454,6 +454,11 @@ export function createApiClient(baseUrl: string, fetchImpl: typeof fetch = (...a
         method: "POST",
         body: { link },
       }),
+    /** Minden, ami a munkához kell, egy ZIP-ben: leírás és az eredeti fájlok mappákban. */
+    merengoPackage: (id: string) => `${root}/crm-api/merengo/orders/${id}/package/`,
+    /** Ugyanaz a leírás szövegként. */
+    merengoBrief: (id: string) =>
+      request<{ text: string }>(`/crm-api/merengo/orders/${id}/brief/`).then((r) => r.text),
     /** A QR-kártya képe. */
     merengoCard: (id: string) => `${root}/crm-api/merengo/orders/${id}/card/`,
     /** Átadás: a vevő levélben kapja a címet, a jelszót és a kártyát. */
@@ -472,7 +477,7 @@ export function createApiClient(baseUrl: string, fetchImpl: typeof fetch = (...a
         body: extension,
       }),
     /** Végleges törlés a fájlokkal együtt; ha a levél nem megy el, a rendelés megmarad. */
-    merengoDelete: (id: string, options: { note: string; letter: boolean }) =>
+    merengoDelete: (id: string, options: { note: string; letter: boolean; delivered: boolean }) =>
       request<{ sent: boolean }>(`/crm-api/merengo/orders/${id}/delete/`, {
         method: "POST",
         body: options,
