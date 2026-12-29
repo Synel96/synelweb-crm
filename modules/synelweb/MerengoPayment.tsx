@@ -78,6 +78,12 @@ export function MerengoPayment({
           {busy ? "Küldés…" : "Megérkezett a fizetés"}
         </Button>
       )}
+      {may && awaiting && !open && (
+        <p className="text-muted-foreground text-xs">
+          A rendelés „Készül” lesz, és a vevő levelet kap, hogy megjött a pénz, és már dolgoztok
+          rajta.
+        </p>
+      )}
       {may && canOffer(order) && !open && (
         <Button
           variant={awaiting ? "outline" : "default"}
@@ -167,7 +173,7 @@ export function MerengoPayment({
         </p>
       )}
 
-      {unsent && order.status === "paid" && (
+      {unsent && order.status === "in_progress" && (
         <div role="alert" className="flex flex-col gap-2 text-sm">
           <p className="text-destructive">
             A fizetést elmentettük, de a visszaigazoló levél nem ment el.

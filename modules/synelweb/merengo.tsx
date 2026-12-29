@@ -88,6 +88,8 @@ export type MerengoOrder = {
   reference: boolean;
   submittedAt: string | null;
   finishedAt: string | null;
+  /** A vevő megkapta a levelet az ajándékkal. */
+  handedOver: boolean;
   filesDeletedAt: string | null;
   /** Eddig érhető el biztosan az átadott emlék (2 év, vagy ameddig meghosszabbítottuk). */
   onlineUntil: string | null;
@@ -127,11 +129,15 @@ export const orderPrice = (order: MerengoOrder) =>
 /** Kézzel csak az állítható be, amihez nem tartozik levél, vagy a levél már elment. */
 export const canSetStatus = (order: MerengoOrder, status: OrderStatus) =>
   status === order.status ||
-  (status === "awaiting"
-    ? order.offeredAt !== null
-    : status === "paid"
-      ? order.paidAt !== null
-      : true);
+  {
+    new: true,
+    awaiting: order.offeredAt !== null,
+    // Fizetés után rögtön „Készül” lesz, ezt már nem kell kézzel választani.
+    paid: false,
+    in_progress: order.paidAt !== null,
+    delivered: order.handedOver,
+    cancelled: true,
+  }[status];
 
 /** Elfogadó levél: amíg nincs kifizetve vagy lezárva. */
 export const canOffer = (order: MerengoOrder) => isOpen(order) && !order.paidAt;

@@ -50,6 +50,7 @@ const order = (id: string, patch: Partial<MerengoOrder> = {}): MerengoOrder => (
   reference: false,
   submittedAt: "2027-01-10T10:00:00Z",
   finishedAt: null,
+  handedOver: false,
   filesDeletedAt: null,
   onlineUntil: null,
   expiryWarnedAt: null,
@@ -92,7 +93,10 @@ describe("Merengő-rendelések", () => {
 
   it("ami levéllel jár, azt kézzel nem lehet átugrani", () => {
     expect(canSetStatus(order("a"), "awaiting")).toBe(false);
-    expect(canSetStatus(order("a"), "in_progress")).toBe(true);
+    expect(canSetStatus(order("a"), "in_progress")).toBe(false);
+    expect(canSetStatus(order("a"), "delivered")).toBe(false);
+    expect(canSetStatus(order("a", { handedOver: true }), "delivered")).toBe(true);
+    expect(canSetStatus(order("a", { paidAt: "2027-01-12" }), "in_progress")).toBe(true);
     const offered = order("b", { status: "in_progress", offeredAt: "2027-01-11T10:00:00Z" });
     expect(canSetStatus(offered, "awaiting")).toBe(true);
     expect(canSetStatus(offered, "paid")).toBe(false);

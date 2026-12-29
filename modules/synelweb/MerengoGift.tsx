@@ -25,6 +25,11 @@ export function MerengoGift({
   const [error, setError] = useState("");
   const api = getApiClient();
   const id = order.id.replace("mo-", "");
+  const deliver = async (note: string) => {
+    await api!.merengoDeliver(id, note);
+    setGift(await api!.merengoGift(id));
+    await onChanged();
+  };
 
   useEffect(() => {
     let gone = false;
@@ -47,7 +52,13 @@ export function MerengoGift({
             // Saved, it shows the address in the language of the order.
             key={gift.link}
             gift={gift}
-            save={async (link) => setGift(await api.merengoSaveGift(id, link))}
+            email={order.email}
+            save={async (link, finished) => {
+              setError("");
+              setGift(await api.merengoSaveGift(id, link));
+              // A link már mentve van, ezért ennek a hibája itt látszik, nem az űrlapban.
+              if (finished) await deliver("").catch((err: unknown) => setError(messageOf(err)));
+            }}
           />
           {gift.link && (
             <Handover
@@ -55,11 +66,7 @@ export function MerengoGift({
               gift={gift}
               // Más link, más QR-kód: ne a régi képet mutassa.
               card={`${api.merengoCard(id)}?${encodeURIComponent(gift.url)}`}
-              deliver={async (note) => {
-                await api.merengoDeliver(id, note);
-                setGift(await api.merengoGift(id));
-                await onChanged();
-              }}
+              deliver={deliver}
             />
           )}
         </>
@@ -77,10 +84,13 @@ export function MerengoGift({
 
 function LinkForm({
   gift,
+  email,
   save,
 }: {
   gift: MerengoGiftState;
-  save: (link: string) => Promise<void>;
+  email: string;
+  /** `finished`: rögtön megy is a vevőnek. */
+  save: (link: string, finished: boolean) => Promise<void>;
 }) {
   const [link, setLink] = useState(gift.link);
   const [busy, setBusy] = useState(false);
@@ -88,10 +98,11 @@ function LinkForm({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    const button = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
     setBusy(true);
     setError("");
     try {
-      await save(link.trim());
+      await save(link.trim(), button?.value === "finished");
     } catch (err) {
       setError(messageOf(err));
     } finally {
@@ -114,19 +125,33 @@ function LinkForm({
           value={link}
           onChange={(event) => setLink(event.target.value)}
         />
-        <Button
-          type="submit"
-          className={gift.link ? "" : accentButton}
-          variant={gift.link ? "outline" : "default"}
-          disabled={busy || link.trim() === gift.link}
-        >
-          {busy ? "Ellenőrzés…" : "Mentés"}
-        </Button>
+        {gift.link && (
+          <Button type="submit" variant="outline" disabled={busy || link.trim() === gift.link}>
+            {busy ? "Ellenőrzés…" : "Mentés"}
+          </Button>
+        )}
       </div>
       <p id="gift-link-hint" className="text-muted-foreground max-w-[65ch] text-sm">
         A teljes linket illeszd be. A # utáni rész a titkos kulcs, ezért így ne küldd el senkinek: a
         vevő a levélben a kulcs nélküli linket kapja.
       </p>
+      {!gift.link && (
+        <>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {/* Az első a sorban: Enterre ez történik, levél csak a gombra megy. */}
+            <Button type="submit" variant="outline" disabled={busy}>
+              Mentem, előbb megnézem
+            </Button>
+            <Button type="submit" value="finished" className={accentButton} disabled={busy}>
+              {busy ? "Folyamatban…" : "A munka elkészült, küldöm"}
+            </Button>
+          </div>
+          <p className="text-muted-foreground max-w-[65ch] text-sm">
+            A küldéskor elkészül a jelszó és a QR-kártya, levélben megy ide: {email}, és a rendelés
+            „Átadva” lesz.
+          </p>
+        </>
+      )}
       {error && (
         <p role="alert" className="text-destructive">
           {error}
@@ -222,7 +247,7 @@ function Handover({
                 variant={gift.sentAt ? "outline" : "default"}
                 onClick={() => setAsking(true)}
               >
-                {gift.sentAt ? "Levél újraküldése" : "Átadás a vevőnek"}
+                {gift.sentAt ? "Levél újraküldése" : "A munka elkészült, küldöm"}
               </Button>
             </div>
           </>
