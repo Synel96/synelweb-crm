@@ -162,6 +162,12 @@ export const hasGift = ({ status }: MerengoOrder) =>
 /** Kifizették, de a számlát még nem küldtük el; az állapottól független, hogy munka közben se vesszen el. */
 export const needsInvoice = (order: MerengoOrder) => Boolean(order.paidAt) && !order.invoicedAt;
 
+/** Ugyanezt a szerver is ellenőrzi; így a rossz fájl fel sem megy. */
+export function invoiceProblem({ name, size }: { name: string; size: number }): string {
+  if (!/\.pdf$/i.test(name)) return "Ez nem PDF. A számlát PDF-ben töltsd fel!";
+  return size > 5 * 1024 * 1024 ? "A számla legfeljebb 5 MB lehet." : "";
+}
+
 /** Az utolsó 45 napban, amikor a szerver már szól a vevőnek is. */
 export const expiresSoon = ({ onlineUntil }: MerengoOrder, now = new Date()) =>
   Boolean(onlineUntil) && Date.parse(onlineUntil!) - now.getTime() <= 45 * 24 * 60 * 60 * 1000;

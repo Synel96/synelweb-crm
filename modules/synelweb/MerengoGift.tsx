@@ -6,7 +6,7 @@ import { Input, Label, Textarea } from "@/components/ui/input";
 import { accentButton } from "@/components/crm/Page";
 import { formatDateTime } from "@/src/crm/i18n";
 import { ApiError, getApiClient, type MerengoGiftState } from "@/src/crm/remote";
-import type { MerengoOrder } from "./merengo";
+import { needsInvoice, type MerengoOrder } from "./merengo";
 
 const messageOf = (err: unknown) =>
   err instanceof ApiError && err.status >= 400 && !err.message.startsWith("HTTP")
@@ -46,6 +46,11 @@ export function MerengoGift({
   return (
     <Card role="region" aria-label="A kész emlék" className="gap-6">
       <h2 className="text-lg font-semibold">A kész emlék</h2>
+      {needsInvoice(order) && (
+        <p role="status" className="text-destructive text-sm">
+          A számlát még nem küldted el a vevőnek. A „Számlát kell küldened” résznél töltheted fel.
+        </p>
+      )}
       {gift ? (
         <>
           <LinkForm

@@ -4,7 +4,14 @@ import { Input, Label, Textarea } from "@/components/ui/input";
 import { accentButton } from "@/components/crm/Page";
 import { formatDate, formatMoney } from "@/src/crm/i18n";
 import { ApiError, getApiClient } from "@/src/crm/remote";
-import { billingLines, canOffer, needsInvoice, noteLabel, type MerengoOrder } from "./merengo";
+import {
+  billingLines,
+  canOffer,
+  invoiceProblem,
+  needsInvoice,
+  noteLabel,
+  type MerengoOrder,
+} from "./merengo";
 
 /** Rendelés elfogadása az árral és a határidővel, majd a fizetés beérkezése (mindkettő levéllel jár), végül a számla. */
 export function MerengoPayment({
@@ -20,6 +27,7 @@ export function MerengoPayment({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [unsent, setUnsent] = useState(false);
+  const [again, setAgain] = useState(false);
   const api = getApiClient();
   const id = order.id.replace("mo-", "");
 
@@ -44,6 +52,12 @@ export function MerengoPayment({
 
   const paid = () => run(() => api!.merengoPaid(id));
   const invoice = (sent: boolean) => run(() => api!.merengoInvoice(id, sent), false);
+  const sendInvoice = (file: File) =>
+    run(async () => {
+      const result = await api!.merengoSendInvoice(id, file);
+      setAgain(false);
+      return result;
+    }, false);
   const offer = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -156,21 +170,37 @@ export function MerengoPayment({
             </p>
           )}
           {may && (
-            <Button className={accentButton} disabled={busy} onClick={() => void invoice(true)}>
-              {busy ? "Mentés…" : "Elküldtem a számlát"}
-            </Button>
+            <>
+              <InvoiceForm email={order.email} busy={busy} send={sendInvoice} />
+              <Button variant="ghost" disabled={busy} onClick={() => void invoice(true)}>
+                Már elküldtem máshonnan
+              </Button>
+            </>
           )}
         </div>
       )}
       {order.invoicedAt && (
         <p className="text-muted-foreground flex flex-wrap items-center gap-x-2 text-xs">
           Számla elküldve: {formatDate(order.invoicedAt)}
-          {may && (
-            <Button variant="ghost" size="sm" disabled={busy} onClick={() => void invoice(false)}>
-              Mégsem ment el
-            </Button>
+          {may && !again && (
+            <>
+              <Button variant="ghost" size="sm" disabled={busy} onClick={() => setAgain(true)}>
+                Küldés újra
+              </Button>
+              <Button variant="ghost" size="sm" disabled={busy} onClick={() => void invoice(false)}>
+                Mégsem ment el
+              </Button>
+            </>
           )}
         </p>
+      )}
+      {order.invoicedAt && may && again && (
+        <div className="flex flex-col gap-2 rounded-lg border p-3 text-sm">
+          <InvoiceForm email={order.email} busy={busy} send={sendInvoice} />
+          <Button variant="ghost" disabled={busy} onClick={() => setAgain(false)}>
+            Mégse
+          </Button>
+        </div>
       )}
 
       {unsent && order.status === "in_progress" && (
@@ -189,5 +219,53 @@ export function MerengoPayment({
         </p>
       )}
     </section>
+  );
+}
+
+/** A máshol kiállított számla PDF-je; a vevő levélben kapja meg, a rendelés nyelvén. */
+function InvoiceForm({
+  email,
+  busy,
+  send,
+}: {
+  email: string;
+  busy: boolean;
+  send: (file: File) => Promise<void>;
+}) {
+  const [file, setFile] = useState<File | null>(null);
+  const problem = file && invoiceProblem(file);
+
+  return (
+    <form
+      className="flex flex-col gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (file && !problem) void send(file);
+      }}
+    >
+      <Label htmlFor="invoice-file">A kiállított számla (PDF)</Label>
+      <Input
+        id="invoice-file"
+        type="file"
+        accept="application/pdf,.pdf"
+        required
+        disabled={busy}
+        aria-describedby="invoice-hint"
+        aria-invalid={Boolean(problem)}
+        className="h-auto py-2"
+        onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+      />
+      {problem && (
+        <p role="alert" className="text-destructive">
+          {problem}
+        </p>
+      )}
+      <Button type="submit" className={accentButton} disabled={busy || !file || Boolean(problem)}>
+        {busy ? "Küldés…" : "Számla küldése a vevőnek"}
+      </Button>
+      <p id="invoice-hint" className="text-muted-foreground text-xs">
+        Azonnal megy, külön levélben ide: {email}. A CRM nem őrzi meg, a számlázóban marad meg.
+      </p>
+    </form>
   );
 }
