@@ -297,7 +297,9 @@ export function createApiClient(baseUrl: string, fetchImpl: typeof fetch = (...a
   ): Promise<T> {
     const method = init.method ?? "GET";
     const headers: Record<string, string> = { Accept: "application/json" };
-    if (init.body !== undefined) headers["Content-Type"] = "application/json";
+    // Fájlnál a böngésző írja be a típust, a határolójával együtt.
+    const form = init.body instanceof FormData;
+    if (init.body !== undefined && !form) headers["Content-Type"] = "application/json";
     if (method !== "GET" && csrfToken) headers["X-CSRFToken"] = csrfToken;
     let res: Response;
     try {
@@ -305,7 +307,12 @@ export function createApiClient(baseUrl: string, fetchImpl: typeof fetch = (...a
         method,
         headers,
         credentials: "include",
-        body: init.body === undefined ? undefined : JSON.stringify(init.body),
+        body:
+          init.body === undefined
+            ? undefined
+            : init.body instanceof FormData
+              ? init.body
+              : JSON.stringify(init.body),
       });
     } catch {
       throw new ApiError(0, "network");
@@ -488,6 +495,15 @@ export function createApiClient(baseUrl: string, fetchImpl: typeof fetch = (...a
         method: "POST",
         body: { sent },
       }),
+    /** A számla PDF-je levélben megy a vevőnek; a szerver nem tárolja. */
+    merengoSendInvoice: (id: string, file: File) => {
+      const body = new FormData();
+      body.append("file", file);
+      return request<{ sent: boolean }>(`/crm-api/merengo/orders/${id}/invoice/`, {
+        method: "POST",
+        body,
+      });
+    },
     /** Rövid ideig érvényes link az eredeti fájlhoz. */
     merengoFileUrl: (id: number) =>
       request<{ url: string }>(`/crm-api/merengo/files/${id}/link/`, { method: "POST" }).then(

@@ -9,6 +9,7 @@ import {
   fileSummary,
   filesExpireAt,
   hasGift,
+  invoiceProblem,
   needsInvoice,
   noteLabel,
   withStatus,
@@ -124,6 +125,12 @@ describe("Merengő-rendelések", () => {
     expect(needsInvoice({ ...paid, status: "in_progress" })).toBe(true);
     expect(needsInvoice({ ...paid, status: "delivered" })).toBe(true);
     expect(needsInvoice({ ...paid, invoicedAt: "2027-01-13T10:00:00Z" })).toBe(false);
+  });
+
+  it("számlának csak PDF megy fel, legfeljebb 5 MB", () => {
+    expect(invoiceProblem({ name: "E-SZ-2026-1.PDF", size: 90_000 })).toBe("");
+    expect(invoiceProblem({ name: "szamla.jpg", size: 90_000 })).toContain("PDF");
+    expect(invoiceProblem({ name: "szamla.pdf", size: 6 * 1024 * 1024 })).toContain("5 MB");
   });
 
   it("a számlázási adatok sorai", () => {
