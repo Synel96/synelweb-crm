@@ -105,7 +105,7 @@ export function MerengoPayment({
           disabled={busy}
           onClick={() => setOpen(true)}
         >
-          {awaiting ? "Elfogadó levél újra, más adatokkal" : "Rendelés elfogadása"}
+          {awaiting ? "Elfogadó levél újra, más árral" : "Ár megadása és elfogadás"}
         </Button>
       )}
 
