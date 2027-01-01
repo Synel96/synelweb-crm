@@ -5,6 +5,7 @@ import { DataTable, type Column } from "@/components/crm/DataTable";
 import { CrmPage, EmptyState } from "@/components/crm/Page";
 import { recordHref } from "@/components/crm/useUrlTarget";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Input, NativeSelect } from "@/components/ui/input";
 import { formatDate, t } from "@/src/crm/i18n";
 import { matchesQuery } from "@/src/crm/operations";
@@ -23,6 +24,7 @@ import {
   type MerengoOrder,
   type OrderStatus,
 } from "../../merengo";
+import { MerengoDashboard } from "../../MerengoDashboard";
 import { MerengoDelete } from "../../MerengoDelete";
 import { BackToOrders, MerengoOrderPage } from "../../MerengoOrderPage";
 
@@ -125,6 +127,28 @@ export default function Page() {
       <p className="text-muted-foreground -mt-3 text-sm">
         A merengo.eu oldalon leadott rendelések. Elöl a nyitottak, a legközelebbi határidővel.
       </p>
+      {orders.length > 0 && <MerengoDashboard orders={orders} />}
+      {orders.length > 0 && (
+        <div role="group" aria-label="Rendelések állapot szerint" className="flex flex-wrap gap-2">
+          {(Object.keys(STATUSES) as OrderStatus[]).map((status) => {
+            const count = orders.filter((o) => o.status === status).length;
+            // Ami üres, azt csak akkor mutatjuk, ha épp az van kiválasztva.
+            if (!count && filter !== status) return null;
+            return (
+              <Button
+                key={status}
+                size="sm"
+                variant={filter === status ? "default" : "outline"}
+                aria-pressed={filter === status}
+                onClick={() => setFilter(filter === status ? "" : status)}
+              >
+                {STATUSES[status].label}
+                <span className="tabular-nums opacity-70">{count}</span>
+              </Button>
+            );
+          })}
+        </div>
+      )}
       <div className="flex flex-col gap-2 sm:flex-row">
         <Input
           type="search"

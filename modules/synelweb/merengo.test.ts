@@ -4,6 +4,7 @@ import {
   byUrgency,
   canOffer,
   canSetStatus,
+  deadline,
   expiresSoon,
   extendedUntil,
   fileSummary,
@@ -12,6 +13,8 @@ import {
   invoiceProblem,
   needsInvoice,
   noteLabel,
+  overview,
+  tasksOf,
   withStatus,
   STATUSES,
   type MerengoOrder,
@@ -92,6 +95,47 @@ describe("Merengő-rendelések", () => {
       hasGift(order("a", { status }))
     );
     expect(having).toEqual(["paid", "in_progress", "delivered"]);
+  });
+
+  it("a határidő az ígért munkanap vagy a kért nap, amelyik előbb van", () => {
+    // 2027-01-08 péntek, 3 munkanap: szerda
+    const paid = { paidAt: "2027-01-08T10:00:00Z", workDays: 3 };
+    expect(deadline(order("a", paid))?.slice(0, 10)).toBe("2027-01-13");
+    expect(deadline(order("a", { ...paid, neededBy: "2027-01-12" }))).toBe("2027-01-12");
+    expect(deadline(order("a", { ...paid, neededBy: "2027-02-14" }))?.slice(0, 10)).toBe(
+      "2027-01-13"
+    );
+    expect(deadline(order("a"))).toBe(null);
+  });
+
+  it("összegyűjti a teendőket, elöl a sürgőssel", () => {
+    const now = new Date("2027-01-20T12:00:00Z");
+    const offered = { status: "awaiting", finalPrice: 20_000 } as const;
+    const paid = { paidAt: "2027-01-08T10:00:00Z", workDays: 3, finalPrice: 15_000 };
+    const orders = [
+      order("új", { neededBy: "2027-02-14" }),
+      order("friss ajánlat", { ...offered, offeredAt: "2027-01-18T10:00:00Z" }),
+      order("nem fizet", { ...offered, offeredAt: "2027-01-10T10:00:00Z" }),
+      order("csúszik", { ...paid, status: "in_progress", invoicedAt: "2027-01-08T11:00:00Z" }),
+      order("számla kell", { ...paid, status: "delivered", onlineUntil: "2029-01-13T00:00:00Z" }),
+      order("lejár", { status: "delivered", onlineUntil: "2027-02-01T12:00:00Z" }),
+      order("lejárt", { status: "delivered", onlineUntil: "2027-01-01T12:00:00Z" }),
+      order("lemondta", { ...paid, status: "cancelled", invoicedAt: "2027-01-08T11:00:00Z" }),
+    ];
+    expect(tasksOf(orders, now).map((t) => [t.order.id, t.kind, t.days])).toEqual([
+      ["csúszik", "make", -7],
+      ["lejár", "expires", 12],
+      ["új", "accept", 25],
+      ["nem fizet", "remind", null],
+      ["számla kell", "invoice", null],
+    ]);
+    expect(overview(orders, now)).toEqual({
+      open: 4,
+      awaiting: 2,
+      awaitingMoney: 40_000,
+      monthMoney: 30_000,
+      allMoney: 30_000,
+    });
   });
 
   it("elöl a nyitott és sürgős", () => {

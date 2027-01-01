@@ -204,6 +204,88 @@ export function byUrgency(a: MerengoOrder, b: MerengoOrder): number {
   return (a.neededBy ?? "9999").localeCompare(b.neededBy ?? "9999") || newest;
 }
 
+const DAY = 24 * 60 * 60 * 1000;
+
+/** Ennyi napig várunk a fizetésre, mielőtt rákérdeznénk. */
+const PAYMENT_PATIENCE = 5;
+
+/** Hányadik nap van hátra (negatív: ennyivel csúszik). Naptári napokban számol. */
+function daysLeft(due: string, now: Date): number {
+  const day = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  const until = /^\d{4}-\d{2}-\d{2}$/.test(due) ? new Date(`${due}T00:00:00`) : new Date(due);
+  return Math.round((day(until) - day(now)) / DAY);
+}
+
+function addWorkDays(from: string, count: number): string {
+  const date = new Date(from);
+  for (let left = count; left > 0; ) {
+    date.setDate(date.getDate() + 1);
+    if (date.getDay() % 6) left--;
+  }
+  return date.toISOString();
+}
+
+/** Mikorra kell elkészülnie: amit megígértünk, vagy amikorra kérték, ha az előbb van. */
+export function deadline({ neededBy, paidAt, workDays }: MerengoOrder): string | null {
+  const promised = paidAt && workDays ? addWorkDays(paidAt, workDays) : null;
+  if (!neededBy || !promised) return neededBy ?? promised;
+  return Date.parse(promised) < Date.parse(`${neededBy}T23:59:59`) ? promised : neededBy;
+}
+
+export type Task = {
+  order: MerengoOrder;
+  kind: "accept" | "remind" | "start" | "make" | "invoice" | "expires";
+  label: string;
+  /** Ennyi nap van rá (negatív: csúszik, null: nincs határideje). */
+  days: number | null;
+};
+
+/** Ami most ránk vár, elöl a legsürgősebb. Ami a vevőn múlik, az nincs köztük. */
+export function tasksOf(orders: MerengoOrder[], now = new Date()): Task[] {
+  return orders
+    .flatMap((order) => {
+      const due = deadline(order);
+      const days = due ? daysLeft(due, now) : null;
+      const tasks: Task[] = [];
+      const add = (kind: Task["kind"], label: string, left: number | null = null) =>
+        tasks.push({ order, kind, label, days: left });
+      if (order.status === "new") add("accept", "Nézd át, és fogadd el az árral", days);
+      if (order.status === "awaiting" && order.offeredAt) {
+        const waiting = -daysLeft(order.offeredAt, now);
+        if (waiting >= PAYMENT_PATIENCE) add("remind", `${waiting} napja nem fizetett, kérdezz rá`);
+      }
+      if (order.status === "paid") add("start", "Kifizette, kezdd el", days);
+      if (order.status === "in_progress") add("make", "Készítsd el, és add át", days);
+      if (needsInvoice(order)) add("invoice", "Küldd el a számlát");
+      if (order.status === "delivered" && expiresSoon(order, now)) {
+        const left = daysLeft(order.onlineUntil!, now);
+        if (left >= 0) add("expires", "Hamarosan lejár az emléke", left);
+      }
+      return tasks;
+    })
+    .sort((a, b) => (a.days ?? 9999) - (b.days ?? 9999));
+}
+
+/** Az összesítő számai. */
+export function overview(orders: MerengoOrder[], now = new Date()) {
+  const sum = (list: MerengoOrder[]) =>
+    list.reduce((total, { finalPrice }) => total + (finalPrice ?? 0), 0);
+  const paid = orders.filter(({ paidAt, status }) => paidAt && status !== "cancelled");
+  const awaiting = orders.filter(({ status }) => status === "awaiting");
+  return {
+    open: orders.filter(isOpen).length,
+    awaiting: awaiting.length,
+    awaitingMoney: sum(awaiting),
+    monthMoney: sum(
+      paid.filter(({ paidAt }) => {
+        const date = new Date(paidAt!);
+        return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
+      })
+    ),
+    allMoney: sum(paid),
+  };
+}
+
 /** A lezárás ideje az állapothoz igazodik, ahogy a szerveren is. */
 export function withStatus(order: MerengoOrder, status: OrderStatus, now: Date): MerengoOrder {
   const next = { ...order, status };
