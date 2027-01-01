@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { defineContentAddon } from "@/src/crm/content/define";
 import type { ContentTypeDef } from "@/src/crm/content/types";
 import type { FormField } from "@/src/crm/fields";
+import { altOf } from "@/src/crm/media";
 import { SITE_LANGUAGES, field, textOf } from "./shared";
 
 export const STACK_OPTIONS = [
@@ -54,7 +55,7 @@ export const portfolioDef: ContentTypeDef = {
     ownProject: false,
     ...lighthouseDefaults(),
   }),
-  fields: () => [
+  fields: (_core, item) => [
     field({
       name: "projectType",
       label: "Projekt típusa",
@@ -77,7 +78,9 @@ export const portfolioDef: ContentTypeDef = {
       type: "markdown",
       wide: true,
       languages: SITE_LANGUAGES,
-      help: "Markdown. A projekt saját oldalán jelenik meg, a képgaléria alatt: „## Alcím”, felsorolás („- ”), **félkövér**, *dőlt*, [link](https://…). Üresen hagyva a rövid leírás látszik ott is.",
+      help: "Markdown. A projekt saját oldalán jelenik meg, a képgaléria alatt: „## Alcím”, felsorolás („- ”), **félkövér**, *dőlt*, [link](https://…). Kép a szövegben: a projekthez feltöltött képek közül a szerkesztő Kép gombjával szúrhatsz be, saját sorba, üres sorral elválasztva; a kép leírása (alt) képaláírásként jelenik meg. Üresen hagyva a rövid leírás látszik ott is.",
+      // A projekt képei (borító és galéria) a szövegbe is beszúrhatók.
+      images: (item?.images ?? []).map((img) => ({ id: img.id, url: img.url, alt: altOf(img) })),
     }),
     field({
       name: "stack",

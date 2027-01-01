@@ -82,6 +82,21 @@ describe("Synelweb tartalomtípusok", () => {
     expect(patch.stack).toHaveLength(6);
   });
 
+  it("projekt: a képei beszúrhatók a részletes leírásba", () => {
+    const item = {
+      images: [
+        { id: "a", url: "https://res.cloudinary.com/x/a.webp", publicId: "a", alt: "Borító" },
+        { id: "b", url: "https://res.cloudinary.com/x/b.webp", publicId: "b", alt: "" },
+      ],
+    } as unknown as Parameters<typeof portfolioDef.fields>[1];
+    const details = portfolioDef
+      .fields({} as Parameters<typeof portfolioDef.fields>[0], item)
+      .find((f) => f.name === "details");
+    expect(details?.type).toBe("markdown");
+    expect(details?.images?.map((img) => img.id)).toEqual(["a", "b"]);
+    expect(details?.images?.[0].alt).toBe("Borító");
+  });
+
   it("blog: többnyelvű cím, kivonat, szöveg; félig kitöltött fordítás hibás", () => {
     const { keys } = keysOf(articlesDef);
     expect(keys).toEqual(
