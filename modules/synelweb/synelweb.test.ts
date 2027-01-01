@@ -67,7 +67,15 @@ describe("Synelweb tartalomtípusok", () => {
   it("projekt: stack, Lighthouse-pontok, videó", () => {
     const { patch, keys } = keysOf(portfolioDef);
     expect(keys).toEqual(
-      expect.arrayContaining(["projectType", "liveUrl", "ownProject", "previewVideo", "stack"])
+      expect.arrayContaining([
+        "projectType",
+        "liveUrl",
+        "ownProject",
+        "previewVideo",
+        "stack",
+        "description",
+        "details",
+      ])
     );
     expect(patch.lhMobilePerformance).toBe(100);
     expect(patch.lhDesktopSeo).toBe(100);
