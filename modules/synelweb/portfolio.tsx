@@ -65,10 +65,19 @@ export const portfolioDef: ContentTypeDef = {
     field({ name: "liveUrl", label: "Élő link", type: "url" }),
     field({
       name: "description",
-      label: "Leírás",
+      label: "Rövid leírás",
       type: "textarea",
       wide: true,
       languages: SITE_LANGUAGES,
+      hint: "A projektlistán a kártyán megjelenő 1–2 mondat, és ez kerül a keresőbe is.",
+    }),
+    field({
+      name: "details",
+      label: "Részletes leírás",
+      type: "markdown",
+      wide: true,
+      languages: SITE_LANGUAGES,
+      help: "Markdown. A projekt saját oldalán jelenik meg, a képgaléria alatt: „## Alcím”, felsorolás („- ”), **félkövér**, *dőlt*, [link](https://…). Üresen hagyva a rövid leírás látszik ott is.",
     }),
     field({
       name: "stack",
