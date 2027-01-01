@@ -11,9 +11,14 @@ import {
 } from "@/components/ui/sheet";
 import { formatMoney } from "@/src/crm/i18n";
 import { ApiError, getApiClient } from "@/src/crm/remote";
+import { useCrm } from "@/src/crm/store";
 import { needsInvoice, noteLabel, type MerengoOrder } from "./merengo";
 
-/** A rendelés végleges törlése a képekkel együtt, rákérdezéssel; a vevő kaphat róla levelet. */
+/**
+ * A rendelés végleges törlése a képekkel együtt, rákérdezéssel; a vevő kaphat
+ * róla levelet. Az üzlete is törölhető vele, hogy az ára ne maradjon az
+ * összegzésekben.
+ */
 export function MerengoDelete({
   order,
   compact = false,
@@ -29,6 +34,10 @@ export function MerengoDelete({
   const [letter, setLetter] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const { data, store } = useCrm();
+  const deal = data.deals.find(({ id }) => id === order.dealId);
+  // Az átadott emlék ára valódi bevétel: annál külön kell kérni.
+  const [withDeal, setWithDeal] = useState(order.status !== "delivered");
   const api = getApiClient();
   if (!api) return null;
   // Az átadott emlékről nem megy levél: az azt írná, hogy nem készítjük el.
@@ -44,6 +53,8 @@ export function MerengoDelete({
         delivered,
       });
       await onDeleted();
+      // Csak a frissítés után: a szerver a törléskor még írt az üzletbe.
+      if (deal && withDeal) store.remove("deals", deal.id);
     } catch (err) {
       const known = err instanceof ApiError && err.status >= 400 && !err.message.startsWith("HTTP");
       setError(known ? err.message : "Nem sikerült elérni a szervert. Próbáld újra!");
@@ -73,7 +84,7 @@ export function MerengoDelete({
           </SheetHeader>
           <p>
             <strong>Ez nem vonható vissza.</strong> A képek, a zenék és a szövegek is végleg
-            törlődnek. A hozzá tartozó üzlet megmarad.
+            törlődnek.
           </p>
           {delivered && (
             <p className="text-destructive">
@@ -87,6 +98,22 @@ export function MerengoDelete({
               visszajár a pénz, neked kell visszautalnod.
               {needsInvoice(order) && " A számlázási adatokat is mentsd el, mert törlődnek."}
             </p>
+          )}
+          {deal && (
+            <label className="flex items-start gap-3 py-1">
+              <input
+                type="checkbox"
+                checked={withDeal}
+                onChange={(event) => setWithDeal(event.target.checked)}
+                className="mt-0.5 size-5 shrink-0 accent-(--crm-accent)"
+              />
+              <span>
+                Az üzletet is töröljük: {formatMoney(deal.value)}
+                <span className="text-muted-foreground block text-xs">
+                  Így az ára kikerül az összegzésekből. Valódi bevételnél hagyd üresen.
+                </span>
+              </span>
+            </label>
           )}
           {!delivered && (
             <label className="flex items-start gap-3 py-1">
